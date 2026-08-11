@@ -17,10 +17,6 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
 import java.util.List;
 
-/**
- * API Public - Không cần xác thực
- * Dùng cho tìm kiếm chuyên khoa, bác sĩ, slot khả dụng, và tra cứu ICD-10
- */
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor

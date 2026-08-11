@@ -44,7 +44,6 @@ public class DoctorServiceImpl implements DoctorService {
         Appointment appointment = appointmentRepository.findById(appointmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lịch hẹn", "id", appointmentId));
 
-        // Kiểm tra appointment thuộc bác sĩ này
         Doctor doctor = doctorRepository.findByUserId(doctorUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Bác sĩ", "userId", doctorUserId));
 
@@ -70,11 +69,9 @@ public class DoctorServiceImpl implements DoctorService {
             throw new BadRequestException("Lịch hẹn chưa ở trạng thái đang khám");
         }
 
-        // Validate ICD-10
         Icd10Disease disease = icd10DiseaseRepository.findById(request.getIcd10Code())
                 .orElseThrow(() -> new ResourceNotFoundException("Mã ICD-10", "code", request.getIcd10Code()));
 
-        // Tạo Medical Record
         MedicalRecord record = MedicalRecord.builder()
                 .appointment(appointment)
                 .icd10Disease(disease)
@@ -84,7 +81,6 @@ public class DoctorServiceImpl implements DoctorService {
 
         record = medicalRecordRepository.save(record);
 
-        // Kê đơn thuốc
         if (request.getPrescriptionItems() != null && !request.getPrescriptionItems().isEmpty()) {
             List<PrescriptionItem> items = new ArrayList<>();
 
@@ -93,7 +89,6 @@ public class DoctorServiceImpl implements DoctorService {
                         .orElseThrow(() -> new ResourceNotFoundException(
                                 "Thuốc", "id", itemReq.getMedicationId()));
 
-                // Kiểm tra tồn kho
                 if (medication.getStockQuantity() < itemReq.getQuantity()) {
                     throw new BadRequestException(
                             "Thuốc '" + medication.getName() + "' không đủ tồn kho. " +
@@ -114,7 +109,6 @@ public class DoctorServiceImpl implements DoctorService {
             prescriptionItemRepository.saveAll(items);
         }
 
-        // Hoàn thành khám
         appointment.setStatus(AppointmentStatus.COMPLETED);
         appointmentRepository.save(appointment);
 
@@ -141,7 +135,6 @@ public class DoctorServiceImpl implements DoctorService {
 
         Appointment nextAppointment = queue.get(0);
 
-        // Gửi WebSocket thông báo đến tivi hành lang
         Integer departmentId = doctor.getDepartment().getId();
         messagingTemplate.convertAndSend(
                 "/topic/queue/" + departmentId,

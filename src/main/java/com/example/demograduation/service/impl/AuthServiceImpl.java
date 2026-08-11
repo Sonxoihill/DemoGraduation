@@ -36,21 +36,17 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        // Kiểm tra username đã tồn tại
         if (userRepository.existsByUsername(request.getUsername())) {
             throw new BadRequestException("Tên đăng nhập đã được sử dụng");
         }
 
-        // Kiểm tra email đã tồn tại
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new BadRequestException("Email đã được sử dụng");
         }
 
-        // Lấy role PATIENT mặc định
         Role patientRole = roleRepository.findByName(RoleName.ROLE_PATIENT)
                 .orElseThrow(() -> new BadRequestException("Lỗi hệ thống: Chưa khởi tạo vai trò PATIENT"));
 
-        // Tạo user mới
         User user = User.builder()
                 .username(request.getUsername())
                 .password(passwordEncoder.encode(request.getPassword()))
@@ -61,7 +57,6 @@ public class AuthServiceImpl implements AuthService {
 
         userRepository.save(user);
 
-        // Tự động đăng nhập sau đăng ký
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
         );

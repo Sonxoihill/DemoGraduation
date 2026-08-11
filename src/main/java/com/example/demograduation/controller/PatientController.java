@@ -29,8 +29,6 @@ public class PatientController {
     private final BookingService bookingService;
     private final UserRepository userRepository;
 
-    // ==================== Hồ sơ bệnh nhân ====================
-
     @PostMapping("/profiles")
     public ResponseEntity<ApiResponse<PatientProfile>> createProfile(
             @AuthenticationPrincipal UserDetails userDetails,
@@ -63,8 +61,6 @@ public class PatientController {
         return ResponseEntity.ok(ApiResponse.success("Xóa hồ sơ thành công"));
     }
 
-    // ==================== Đặt lịch khám ====================
-
     @PostMapping("/appointments/book")
     public ResponseEntity<ApiResponse<Appointment>> bookAppointment(
             @AuthenticationPrincipal UserDetails userDetails,
@@ -92,15 +88,11 @@ public class PatientController {
         return ResponseEntity.ok(ApiResponse.success("Hủy lịch hẹn thành công"));
     }
 
-    // ==================== Thanh toán (mock) ====================
-
     @PostMapping("/appointments/{code}/confirm-payment")
     public ResponseEntity<ApiResponse<Appointment>> confirmPayment(@PathVariable String code) {
         Appointment appointment = bookingService.confirmPayment(code);
         return ResponseEntity.ok(ApiResponse.success("Thanh toán thành công", appointment));
     }
-
-    // ==================== Helper ====================
 
     private Long getUserId(UserDetails userDetails) {
         User user = userRepository.findByUsername(userDetails.getUsername())

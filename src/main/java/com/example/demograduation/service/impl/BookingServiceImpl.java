@@ -36,15 +36,12 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public Appointment bookAppointment(Long userId, BookingRequest request) {
-        // 1. Kiểm tra hồ sơ bệnh nhân thuộc user này
         PatientProfile profile = profileRepository.findById(request.getProfileId())
                 .orElseThrow(() -> new ResourceNotFoundException("Hồ sơ bệnh nhân", "id", request.getProfileId()));
 
         if (!profile.getUser().getId().equals(userId)) {
             throw new BadRequestException("Bạn không có quyền đặt lịch cho hồ sơ này");
         }
-
-        // 2. Lấy slot và kiểm tra trạng thái
         Slot slot = slotRepository.findById(request.getSlotId())
                 .orElseThrow(() -> new ResourceNotFoundException("Slot khám", "id", request.getSlotId()));
 
@@ -53,11 +50,9 @@ public class BookingServiceImpl implements BookingService {
         }
 
         try {
-            // 3. Đặt trạng thái slot thành RESERVED (Optimistic Lock tự động kiểm tra version)
             slot.setStatus(SlotStatus.RESERVED);
             slotRepository.save(slot);
 
-            // 4. Tạo Appointment
             String appointmentCode = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
 
             Appointment appointment = Appointment.builder()
@@ -71,7 +66,6 @@ public class BookingServiceImpl implements BookingService {
             return appointmentRepository.save(appointment);
 
         } catch (ObjectOptimisticLockingFailureException e) {
-            // 2 người đặt cùng lúc -> người thứ 2 sẽ nhận exception này
             log.warn("Optimistic locking failure cho slot {}: {}", request.getSlotId(), e.getMessage());
             throw new SlotAlreadyBookedException();
         }
@@ -89,12 +83,10 @@ public class BookingServiceImpl implements BookingService {
 
         appointment.setStatus(AppointmentStatus.CONFIRMED);
 
-        // Sinh QR Code
         try {
             byte[] qrCodeImage = qrCodeGenerator.generateQrCodeImage(appointmentCode);
-            appointment.setQrCodeUrl(appointmentCode); // Lưu mã để tra cứu
+            appointment.setQrCodeUrl(appointmentCode);
 
-            // Gửi email xác nhận (async)
             Slot slot = appointment.getSlot();
             Doctor doctor = slot.getDoctor();
             String dateTime = slot.getDate().toString() + " " +
@@ -131,7 +123,6 @@ public class BookingServiceImpl implements BookingService {
             throw new BadRequestException("Không thể hủy lịch hẹn đang hoặc đã khám");
         }
 
-        // Giải phóng slot
         Slot slot = appointment.getSlot();
         slot.setStatus(SlotStatus.AVAILABLE);
         slotRepository.save(slot);

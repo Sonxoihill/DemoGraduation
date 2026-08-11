@@ -33,21 +33,17 @@ public class ReceptionServiceImpl implements ReceptionService {
         Appointment appointment = appointmentRepository.findByAppointmentCode(appointmentCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Lịch hẹn", "mã", appointmentCode));
 
-        // Kiểm tra trạng thái
         if (appointment.getStatus() != AppointmentStatus.CONFIRMED) {
             throw new BadRequestException("Lịch hẹn chưa được xác nhận thanh toán hoặc đã check-in");
         }
 
-        // Kiểm tra đúng ngày hẹn
         if (!appointment.getSlot().getDate().equals(LocalDate.now())) {
             throw new BadRequestException("Lịch hẹn không phải hôm nay. Ngày hẹn: " +
                     appointment.getSlot().getDate());
         }
 
-        // Cập nhật trạng thái
         appointment.setStatus(AppointmentStatus.CHECKED_IN);
 
-        // Cấp số thứ tự hàng đợi (đếm số người đã check-in trong cùng phòng khám hôm nay + 1)
         Long doctorId = appointment.getSlot().getDoctor().getId();
         List<Appointment> checkedInToday = appointmentRepository
                 .findBySlotDoctorIdAndStatusOrderByQueueNumberAsc(doctorId, AppointmentStatus.CHECKED_IN);
@@ -56,7 +52,6 @@ public class ReceptionServiceImpl implements ReceptionService {
 
         appointmentRepository.save(appointment);
 
-        // Gửi thông báo real-time đến màn hình bác sĩ qua WebSocket
         Integer departmentId = appointment.getSlot().getDoctor().getDepartment().getId();
         messagingTemplate.convertAndSend(
                 "/topic/queue/" + departmentId,
@@ -84,7 +79,6 @@ public class ReceptionServiceImpl implements ReceptionService {
             throw new BadRequestException("Bệnh nhân chưa check-in");
         }
 
-        // Kiểm tra đã nhập chưa
         if (vitalSignRepository.findByAppointmentId(request.getAppointmentId()).isPresent()) {
             throw new BadRequestException("Đã nhập chỉ số sinh tồn cho lịch hẹn này");
         }
@@ -103,11 +97,10 @@ public class ReceptionServiceImpl implements ReceptionService {
     @Override
     @Transactional(readOnly = true)
     public Appointment findAppointmentByPhone(String phone) {
-        // Tìm lịch hẹn CONFIRMED hôm nay theo SĐT
-        // Cần tìm qua PatientProfile -> phoneNumber
-        throw new UnsupportedOperationException("Sẽ triển khai khi cần");
+        return appointmentRepository.findTodayConfirmedByPhone(phone, LocalDate.now())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Lịch hẹn", "SĐT", phone + " (hôm nay, trạng thái CONFIRMED)"));
     }
 
-    // Inner class cho WebSocket message
     public record QueueUpdate(String patientName, int queueNumber, Long appointmentId, Long doctorId) {}
 }

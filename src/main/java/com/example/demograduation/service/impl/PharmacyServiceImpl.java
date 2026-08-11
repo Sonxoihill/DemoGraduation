@@ -31,7 +31,6 @@ public class PharmacyServiceImpl implements PharmacyService {
     @Override
     @Transactional(readOnly = true)
     public List<MedicalRecord> getPendingPrescriptions() {
-        // Lấy tất cả medical record có đơn thuốc chưa phát
         return medicalRecordRepository.findAll().stream()
                 .filter(record -> record.getAppointment().getStatus() == AppointmentStatus.COMPLETED)
                 .filter(record -> {
@@ -54,21 +53,18 @@ public class PharmacyServiceImpl implements PharmacyService {
             throw new BadRequestException("Bệnh án này không có đơn thuốc");
         }
 
-        // Kiểm tra xem đã phát hết chưa
         boolean allDispensed = items.stream().allMatch(PrescriptionItem::getDispensed);
         if (allDispensed) {
             throw new BadRequestException("Đơn thuốc này đã được phát hoàn tất");
         }
 
-        // Thực hiện trừ kho và đánh dấu đã phát cho từng loại thuốc
         for (PrescriptionItem item : items) {
             if (item.getDispensed()) {
-                continue; // Đã phát rồi
+                continue;
             }
 
             Medication medication = item.getMedication();
 
-            // Kiểm tra tồn kho lần cuối
             if (medication.getStockQuantity() < item.getQuantity()) {
                 throw new BadRequestException(
                         "Thuốc '" + medication.getName() + "' không đủ tồn kho. " +
@@ -77,15 +73,12 @@ public class PharmacyServiceImpl implements PharmacyService {
                 );
             }
 
-            // Trừ kho
             medication.setStockQuantity(medication.getStockQuantity() - item.getQuantity());
             medicationRepository.save(medication);
 
-            // Đánh dấu đã phát
             item.setDispensed(true);
             prescriptionItemRepository.save(item);
 
-            // Kiểm tra cảnh báo thuốc dưới ngưỡng tối thiểu
             if (medication.getMinThreshold() != null &&
                     medication.getStockQuantity() <= medication.getMinThreshold()) {
                 log.warn("CẢNH BÁO: Thuốc '{}' (ID: {}) còn {} {}, dưới ngưỡng tối thiểu {}",
@@ -93,7 +86,6 @@ public class PharmacyServiceImpl implements PharmacyService {
                         medication.getStockQuantity(), medication.getUnit(),
                         medication.getMinThreshold());
 
-                // Gửi cảnh báo real-time đến Admin dashboard
                 messagingTemplate.convertAndSend("/topic/admin/alerts",
                         new StockAlertMessage(
                                 medication.getId(),

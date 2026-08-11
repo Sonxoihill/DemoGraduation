@@ -1,6 +1,7 @@
 package com.example.demograduation.entity;
 
 import com.example.demograduation.enums.SlotStatus;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -16,6 +17,7 @@ import java.time.LocalTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class Slot {
 
     @Id
@@ -24,6 +26,7 @@ public class Slot {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "doctor_id", nullable = false)
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private Doctor doctor;
 
     @Column(nullable = false)
@@ -40,11 +43,6 @@ public class Slot {
     @Builder.Default
     private SlotStatus status = SlotStatus.AVAILABLE;
 
-    /**
-     * Optimistic Locking - tự động tăng version mỗi khi update.
-     * Khi 2 request cùng cố gắng book 1 slot, request thứ 2 sẽ nhận
-     * ObjectOptimisticLockingFailureException.
-     */
     @Version
     @Column(nullable = false)
     @Builder.Default

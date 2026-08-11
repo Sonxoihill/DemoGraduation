@@ -39,11 +39,9 @@ public class AppointmentCleanupScheduler {
         }
 
         for (Appointment appointment : expiredAppointments) {
-            // Hủy appointment
             appointment.setStatus(AppointmentStatus.CANCELLED);
             appointmentRepository.save(appointment);
 
-            // Giải phóng slot về AVAILABLE
             appointment.getSlot().setStatus(SlotStatus.AVAILABLE);
             slotRepository.save(appointment.getSlot());
 

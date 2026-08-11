@@ -7,18 +7,9 @@ import java.util.List;
 
 public interface PharmacyService {
 
-    /**
-     * Lấy danh sách đơn thuốc chờ phát
-     */
     List<MedicalRecord> getPendingPrescriptions();
 
-    /**
-     * Xác nhận phát thuốc - trừ kho
-     */
     void dispenseMedication(Long medicalRecordId);
 
-    /**
-     * Lấy chi tiết đơn thuốc
-     */
     List<PrescriptionItem> getPrescriptionDetails(Long medicalRecordId);
 }

@@ -17,6 +17,9 @@ public class ReceptionController {
 
     private final ReceptionService receptionService;
 
+    /**
+     * Check-in bằng mã QR (appointment code)
+     */
     @PostMapping("/check-in")
     public ResponseEntity<ApiResponse<Appointment>> checkIn(@RequestParam String appointmentCode) {
         Appointment appointment = receptionService.checkIn(appointmentCode);
@@ -26,6 +29,18 @@ public class ReceptionController {
         ));
     }
 
+    /**
+     * Tra cứu lịch hẹn bằng SĐT (hôm nay, trạng thái CONFIRMED)
+     */
+    @GetMapping("/lookup-by-phone")
+    public ResponseEntity<ApiResponse<Appointment>> lookupByPhone(@RequestParam String phone) {
+        Appointment appointment = receptionService.findAppointmentByPhone(phone);
+        return ResponseEntity.ok(ApiResponse.success("Tìm thấy lịch hẹn", appointment));
+    }
+
+    /**
+     * Lưu chỉ số sinh tồn (chiều cao, cân nặng, huyết áp, nhịp tim)
+     */
     @PostMapping("/vital-signs")
     public ResponseEntity<ApiResponse<VitalSign>> saveVitalSigns(
             @Valid @RequestBody VitalSignRequest request) {

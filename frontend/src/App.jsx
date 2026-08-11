@@ -1,0 +1,78 @@
+import React from 'react';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import Navbar from './components/Navbar';
+import Footer from './components/Footer';
+import ProtectedRoute from './components/ProtectedRoute';
+
+// Pages
+import HomePage from './pages/patient/HomePage';
+import Login from './pages/auth/Login';
+import Register from './pages/auth/Register';
+import MyAppointments from './pages/patient/MyAppointments';
+import PatientProfiles from './pages/patient/PatientProfiles';
+import ReceptionDashboard from './pages/reception/ReceptionDashboard';
+import DoctorDashboard from './pages/doctor/DoctorDashboard';
+import PharmacyDashboard from './pages/pharmacy/PharmacyDashboard';
+import AdminDashboard from './pages/admin/AdminDashboard';
+import CorridorQueue from './pages/public/CorridorQueue';
+
+function App() {
+  return (
+    <AuthProvider>
+      <Router>
+        <Routes>
+          {/* Standalone Public Corridor TV Page */}
+          <Route path="/corridor-queue" element={<CorridorQueue />} />
+
+          {/* Standard Layout Pages */}
+          <Route
+            path="*"
+            element={
+              <div className="min-h-screen flex flex-col justify-between bg-slate-50 text-slate-800 font-sans">
+                <Navbar />
+                <main className="flex-grow">
+                  <Routes>
+                    {/* Public Routes */}
+                    <Route path="/" element={<HomePage />} />
+                    <Route path="/login" element={<Login />} />
+                    <Route path="/register" element={<Register />} />
+
+                    {/* Patient Routes */}
+                    <Route element={<ProtectedRoute allowedRoles={['ROLE_PATIENT']} />}>
+                      <Route path="/patient/appointments" element={<MyAppointments />} />
+                      <Route path="/patient/profiles" element={<PatientProfiles />} />
+                    </Route>
+
+                    {/* Receptionist Routes */}
+                    <Route element={<ProtectedRoute allowedRoles={['ROLE_RECEPTIONIST']} />}>
+                      <Route path="/reception" element={<ReceptionDashboard />} />
+                    </Route>
+
+                    {/* Doctor Routes */}
+                    <Route element={<ProtectedRoute allowedRoles={['ROLE_DOCTOR']} />}>
+                      <Route path="/doctor" element={<DoctorDashboard />} />
+                    </Route>
+
+                    {/* Pharmacist Routes */}
+                    <Route element={<ProtectedRoute allowedRoles={['ROLE_PHARMACIST']} />}>
+                      <Route path="/pharmacy" element={<PharmacyDashboard />} />
+                    </Route>
+
+                    {/* Admin Routes */}
+                    <Route element={<ProtectedRoute allowedRoles={['ROLE_ADMIN']} />}>
+                      <Route path="/admin" element={<AdminDashboard />} />
+                    </Route>
+                  </Routes>
+                </main>
+                <Footer />
+              </div>
+            }
+          />
+        </Routes>
+      </Router>
+    </AuthProvider>
+  );
+}
+
+export default App;

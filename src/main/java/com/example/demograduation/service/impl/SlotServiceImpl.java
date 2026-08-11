@@ -48,17 +48,14 @@ public class SlotServiceImpl implements SlotService {
         int slotDuration = request.getSlotDurationMinutes() != null ? request.getSlotDurationMinutes() : 15;
         List<Slot> allSlots = new ArrayList<>();
 
-        // Lặp qua từng ngày trong khoảng
         LocalDate currentDate = request.getStartDate();
         while (!currentDate.isAfter(request.getEndDate())) {
 
-            // Ca sáng
             if (Boolean.TRUE.equals(request.getMorningShift())) {
                 allSlots.addAll(generateSlotsForShift(doctor, currentDate,
                         MORNING_START, MORNING_END, slotDuration));
             }
 
-            // Ca chiều
             if (Boolean.TRUE.equals(request.getAfternoonShift())) {
                 allSlots.addAll(generateSlotsForShift(doctor, currentDate,
                         AFTERNOON_START, AFTERNOON_END, slotDuration));
@@ -81,13 +78,11 @@ public class SlotServiceImpl implements SlotService {
         List<Slot> slots = new ArrayList<>();
         LocalTime currentTime = shiftStart;
 
-        // Kiểm tra slot đã tồn tại chưa (tránh trùng)
         List<Slot> existingSlots = slotRepository.findByDoctorIdAndDate(doctor.getId(), date);
 
         while (currentTime.plusMinutes(durationMinutes).compareTo(shiftEnd) <= 0) {
             LocalTime endTime = currentTime.plusMinutes(durationMinutes);
 
-            // Kiểm tra không trùng lịch
             final LocalTime checkTime = currentTime;
             boolean exists = existingSlots.stream()
                     .anyMatch(s -> s.getStartTime().equals(checkTime));

@@ -1,0 +1,215 @@
+import React, { useState, useEffect } from 'react';
+import axiosClient from '../../api/axiosClient';
+import { QRCodeSVG } from 'qrcode.react';
+import {
+  Calendar,
+  Clock,
+  QrCode,
+  AlertCircle,
+  XCircle,
+  CheckCircle2,
+  Stethoscope,
+  X,
+  User,
+  Building2,
+  FileText
+} from 'lucide-react';
+
+const MyAppointments = () => {
+  const [appointments, setAppointments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedQrAppt, setSelectedQrAppt] = useState(null);
+
+  useEffect(() => {
+    fetchAppointments();
+  }, []);
+
+  const fetchAppointments = async () => {
+    setLoading(true);
+    try {
+      const res = await axiosClient.get('/patient/appointments');
+      if (res.success) {
+        setAppointments(res.data || []);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCancel = async (appointmentId) => {
+    if (!window.confirm('Bạn có chắc chắn muốn hủy lịch hẹn này?')) return;
+    try {
+      const res = await axiosClient.post(`/patient/appointments/${appointmentId}/cancel`);
+      if (res.success) {
+        alert('Đã hủy lịch hẹn thành công');
+        fetchAppointments();
+      }
+    } catch (err) {
+      alert(err.message || 'Hủy lịch hẹn thất bại');
+    }
+  };
+
+  const getStatusBadge = (status) => {
+    switch (status) {
+      case 'PENDING_PAYMENT':
+        return <span className="px-2.5 py-1 bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold rounded-lg">Chờ thanh toán</span>;
+      case 'CONFIRMED':
+        return <span className="px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold rounded-lg flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> Đã xác nhận (Có mã QR)</span>;
+      case 'CHECKED_IN':
+        return <span className="px-2.5 py-1 bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-bold rounded-lg">Đã Check-in tại quầy</span>;
+      case 'IN_PROGRESS':
+        return <span className="px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold rounded-lg animate-pulse">Đang trong phòng khám</span>;
+      case 'COMPLETED':
+        return <span className="px-2.5 py-1 bg-teal-50 text-teal-700 border border-teal-200 text-[11px] font-bold rounded-lg">Hoàn tất khám bệnh</span>;
+      case 'CANCELLED':
+        return <span className="px-2.5 py-1 bg-slate-100 text-slate-500 border border-slate-200 text-[11px] font-bold rounded-lg">Đã hủy</span>;
+      default:
+        return <span className="px-2.5 py-1 bg-slate-100 text-slate-700 text-[11px] font-bold rounded-lg">{status}</span>;
+    }
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+      <div>
+        <h1 className="text-2xl font-black text-slate-800 flex items-center gap-2">
+          <Calendar className="w-6 h-6 text-teal-600" />
+          Quản Lý Lịch Hẹn Cá Nhân
+        </h1>
+        <p className="text-xs text-slate-500 mt-1">
+          Theo dõi lịch trình khám bệnh, mã QR check-in và lịch sử bệnh án
+        </p>
+      </div>
+
+      {loading ? (
+        <div className="space-y-4">
+          {[1, 2].map((i) => (
+            <div key={i} className="h-32 bg-slate-200 rounded-2xl animate-pulse" />
+          ))}
+        </div>
+      ) : appointments.length === 0 ? (
+        <div className="text-center py-16 bg-white rounded-3xl border border-slate-200">
+          <Calendar className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+          <p className="text-slate-700 font-bold text-base">Bạn chưa có lịch hẹn đặt khám nào</p>
+          <p className="text-slate-400 text-xs mt-1">Hãy ra trang chủ chọn bác sĩ và đặt lịch ngay!</p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {appointments.map((appt) => {
+            const slot = appt.slot;
+            const doctor = slot?.doctor;
+            return (
+              <div
+                key={appt.id}
+                className="bg-white rounded-3xl p-6 border border-slate-100 shadow-xs hover:shadow-md transition flex flex-col md:flex-row md:items-center justify-between gap-6"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono text-xs font-black bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg border">
+                      Mã: {appt.appointmentCode}
+                    </span>
+                    {getStatusBadge(appt.status)}
+                    {appt.queueNumber > 0 && (
+                      <span className="bg-red-50 text-red-600 font-bold text-xs px-2.5 py-1 rounded-lg border border-red-200">
+                        STT Gọi: #{appt.queueNumber}
+                      </span>
+                    )}
+                  </div>
+
+                  <div>
+                    <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
+                      <Stethoscope className="w-4 h-4 text-teal-600" />
+                      {doctor?.user?.fullName} ({doctor?.title})
+                    </h3>
+                    <p className="text-xs text-slate-500 font-medium flex items-center gap-2 mt-1">
+                      <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                      {doctor?.department?.name}
+                      <span>•</span>
+                      <User className="w-3.5 h-3.5 text-slate-400" />
+                      Hồ sơ: <strong className="text-slate-700">{appt.patientProfile?.fullName}</strong>
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-4 text-xs text-slate-600">
+                    <span className="flex items-center gap-1 font-semibold text-teal-700">
+                      <Calendar className="w-3.5 h-3.5" /> {slot?.date}
+                    </span>
+                    <span className="flex items-center gap-1 font-semibold text-teal-700">
+                      <Clock className="w-3.5 h-3.5" /> {slot?.startTime?.substring(0, 5)} - {slot?.endTime?.substring(0, 5)}
+                    </span>
+                  </div>
+
+                  {appt.symptoms && (
+                    <p className="text-xs text-slate-500 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                      <strong>Triệu chứng:</strong> {appt.symptoms}
+                    </p>
+                  )}
+                </div>
+
+                {/* Actions */}
+                <div className="flex items-center gap-3 shrink-0">
+                  {appt.status === 'CONFIRMED' && (
+                    <button
+                      onClick={() => setSelectedQrAppt(appt)}
+                      className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-md flex items-center gap-1.5 transition"
+                    >
+                      <QrCode className="w-4 h-4" />
+                      <span>Xem Mã QR Check-in</span>
+                    </button>
+                  )}
+
+                  {(appt.status === 'PENDING_PAYMENT' || appt.status === 'CONFIRMED') && (
+                    <button
+                      onClick={() => handleCancel(appt.id)}
+                      className="px-3.5 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-bold text-xs rounded-xl transition flex items-center gap-1"
+                    >
+                      <XCircle className="w-4 h-4" />
+                      <span>Hủy Lịch</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* QR Code Display Modal */}
+      {selectedQrAppt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white p-6 rounded-3xl shadow-2xl max-w-sm w-full text-center space-y-4 relative animate-in zoom-in duration-150">
+            <button
+              onClick={() => setSelectedQrAppt(null)}
+              className="absolute top-4 right-4 p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <h3 className="text-base font-bold text-slate-800">Mã QR Check-in Bệnh Viện</h3>
+            <p className="text-xs text-slate-500">
+              Vui lòng mở mã QR này đưa cho Tiếp tân quét khi tới viện
+            </p>
+
+            <div className="p-4 bg-white border-2 border-dashed border-teal-500 rounded-2xl inline-block shadow-sm">
+              <QRCodeSVG value={selectedQrAppt.appointmentCode} size={200} />
+            </div>
+
+            <div className="text-xs bg-slate-50 p-3 rounded-xl space-y-1 text-left">
+              <div className="flex justify-between">
+                <span className="text-slate-400">Mã lịch hẹn:</span>
+                <span className="font-bold font-mono">{selectedQrAppt.appointmentCode}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Bệnh nhân:</span>
+                <span className="font-bold">{selectedQrAppt.patientProfile?.fullName}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default MyAppointments;

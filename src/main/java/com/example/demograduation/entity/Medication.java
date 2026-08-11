@@ -1,5 +1,6 @@
 package com.example.demograduation.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -13,6 +14,7 @@ import java.time.LocalDate;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class Medication {
 
     @Id
@@ -22,7 +24,7 @@ public class Medication {
     @Column(nullable = false, length = 100)
     private String name;
 
-    @Column(length = 100)
+    @Column(name = "active_ingredient", length = 100)
     private String activeIngredient;
 
     @Column(length = 20)

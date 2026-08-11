@@ -1,5 +1,6 @@
 package com.example.demograduation.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -12,6 +13,7 @@ import java.time.LocalDate;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class PatientProfile {
 
     @Id
@@ -20,6 +22,7 @@ public class PatientProfile {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
+    @JsonIgnoreProperties({"password", "roles", "createdAt", "updatedAt"})
     private User user;
 
     @Column(name = "full_name", nullable = false, length = 100)

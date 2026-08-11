@@ -35,7 +35,6 @@ public class EmailServiceImpl implements EmailService {
                     doctorName, department, dateTime);
             helper.setText(htmlContent, true);
 
-            // Đính kèm QR Code
             helper.addInline("qrCode", new ByteArrayResource(qrCodeImage), "image/png");
 
             mailSender.send(message);

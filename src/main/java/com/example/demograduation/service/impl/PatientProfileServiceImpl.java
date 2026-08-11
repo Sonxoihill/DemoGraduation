@@ -29,7 +29,6 @@ public class PatientProfileServiceImpl implements PatientProfileService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Người dùng", "id", userId));
 
-        // Kiểm tra giới hạn 5 hồ sơ
         long currentCount = profileRepository.countByUserId(userId);
         if (currentCount >= MAX_PROFILES_PER_USER) {
             throw new BadRequestException(
