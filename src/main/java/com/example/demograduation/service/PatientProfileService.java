@@ -13,7 +13,7 @@ public interface PatientProfileService {
 
     PatientProfile getProfileById(Long profileId);
 
-    PatientProfile updateProfile(Long profileId, PatientProfileRequest request);
+    PatientProfile updateProfile(Long profileId, Long userId, PatientProfileRequest request);
 
-    void deleteProfile(Long profileId);
+    void deleteProfile(Long profileId, Long userId);
 }

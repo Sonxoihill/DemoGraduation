@@ -201,13 +201,12 @@ const BookingWizard = ({ doctor, onClose }) => {
                         key={s.id}
                         disabled={!isAvailable}
                         onClick={() => setSelectedSlot(s)}
-                        className={`py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 border ${
-                          isSelected
+                        className={`py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 border ${isSelected
                             ? 'bg-teal-600 text-white border-teal-600 shadow-md'
                             : isAvailable
-                            ? 'bg-slate-50 text-slate-700 border-slate-200 hover:border-teal-400 hover:bg-teal-50'
-                            : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed line-through'
-                        }`}
+                              ? 'bg-slate-50 text-slate-700 border-slate-200 hover:border-teal-400 hover:bg-teal-50'
+                              : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed line-through'
+                          }`}
                       >
                         <Clock className="w-3.5 h-3.5" />
                         <span>{s.startTime?.substring(0, 5)}</span>
@@ -302,11 +301,10 @@ const BookingWizard = ({ doctor, onClose }) => {
                     <div
                       key={p.id}
                       onClick={() => setSelectedProfileId(p.id)}
-                      className={`p-3 rounded-2xl border cursor-pointer transition flex items-center justify-between ${
-                        isSelected
+                      className={`p-3 rounded-2xl border cursor-pointer transition flex items-center justify-between ${isSelected
                           ? 'bg-teal-50 border-teal-600 text-teal-900 shadow-xs'
                           : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
-                      }`}
+                        }`}
                     >
                       <div>
                         <span className="block text-xs font-bold">{p.fullName}</span>

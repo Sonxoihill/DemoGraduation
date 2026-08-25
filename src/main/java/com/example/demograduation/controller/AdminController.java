@@ -1,12 +1,14 @@
 package com.example.demograduation.controller;
 
+import com.example.demograduation.dto.request.CreateUserRequest;
 import com.example.demograduation.dto.request.GenerateSlotsRequest;
+import com.example.demograduation.dto.request.MedicationRequest;
+import com.example.demograduation.dto.request.ResetPasswordRequest;
 import com.example.demograduation.dto.response.ApiResponse;
-import com.example.demograduation.entity.Medication;
-import com.example.demograduation.entity.Slot;
-import com.example.demograduation.repository.MedicationRepository;
-import com.example.demograduation.service.AnalyticsService;
-import com.example.demograduation.service.SlotService;
+import com.example.demograduation.entity.*;
+import com.example.demograduation.repository.AppointmentRepository;
+import com.example.demograduation.repository.DoctorRepository;
+import com.example.demograduation.service.*;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -15,8 +17,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/v1/admin")
@@ -24,9 +26,15 @@ import java.util.Map;
 public class AdminController {
 
     private final SlotService slotService;
-    private final MedicationRepository medicationRepository;
+    private final MedicationService medicationService;
+    private final UserService userService;
+    private final DepartmentService departmentService;
     private final AnalyticsService analyticsService;
+    private final PaymentConfigService paymentConfigService;
+    private final AppointmentRepository appointmentRepository;
+    private final DoctorRepository doctorRepository;
 
+    // ===================== SCHEDULE MANAGEMENT =====================
     @PostMapping("/schedules/generate")
     public ResponseEntity<ApiResponse<List<Slot>>> generateSlots(
             @Valid @RequestBody GenerateSlotsRequest request) {
@@ -36,42 +44,105 @@ public class AdminController {
                         "Đã tạo " + slots.size() + " slot thành công", slots));
     }
 
+    // ===================== MEDICATION MANAGEMENT =====================
     @GetMapping("/medications")
     public ResponseEntity<ApiResponse<List<Medication>>> getAllMedications() {
-        List<Medication> medications = medicationRepository.findAll();
+        List<Medication> medications = medicationService.getAllMedications();
         return ResponseEntity.ok(ApiResponse.success("Danh sách thuốc", medications));
     }
 
     @PostMapping("/medications")
-    public ResponseEntity<ApiResponse<Medication>> createMedication(@RequestBody Medication medication) {
-        Medication saved = medicationRepository.save(medication);
+    public ResponseEntity<ApiResponse<Medication>> createMedication(
+            @Valid @RequestBody MedicationRequest request) {
+        Medication saved = medicationService.createMedication(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Thêm thuốc thành công", saved));
     }
 
     @PutMapping("/medications/{id}")
     public ResponseEntity<ApiResponse<Medication>> updateMedication(
-            @PathVariable Long id, @RequestBody Medication medication) {
-        medication.setId(id);
-        Medication saved = medicationRepository.save(medication);
+            @PathVariable Long id,
+            @Valid @RequestBody MedicationRequest request) {
+        Medication saved = medicationService.updateMedication(id, request);
         return ResponseEntity.ok(ApiResponse.success("Cập nhật thuốc thành công", saved));
+    }
+
+    @DeleteMapping("/medications/{id}")
+    public ResponseEntity<ApiResponse<Void>> deleteMedication(@PathVariable Long id) {
+        medicationService.deleteMedication(id);
+        return ResponseEntity.ok(ApiResponse.success("Xóa thuốc thành công"));
     }
 
     @GetMapping("/medications/low-stock")
     public ResponseEntity<ApiResponse<List<Medication>>> getLowStockMedications() {
-        List<Medication> medications = medicationRepository.findAll().stream()
-                .filter(m -> m.getMinThreshold() != null && m.getStockQuantity() <= m.getMinThreshold())
-                .toList();
+        List<Medication> medications = medicationService.getLowStockMedications();
         return ResponseEntity.ok(ApiResponse.success("Thuốc sắp hết", medications));
     }
 
     @GetMapping("/medications/expiring-soon")
     public ResponseEntity<ApiResponse<List<Medication>>> getExpiringSoonMedications() {
-        LocalDate threeMonthsFromNow = LocalDate.now().plusMonths(3);
-        List<Medication> medications = medicationRepository.findByExpirationDateBefore(threeMonthsFromNow);
+        List<Medication> medications = medicationService.getExpiringSoonMedications();
         return ResponseEntity.ok(ApiResponse.success("Thuốc sắp hết hạn (< 3 tháng)", medications));
     }
 
+    // ===================== USER MANAGEMENT =====================
+    @GetMapping("/users")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getAllUsers() {
+        List<Map<String, Object>> result = userService.getAllUsers();
+        return ResponseEntity.ok(ApiResponse.success("Danh sách người dùng", result));
+    }
+
+    @PostMapping("/users")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> createUser(
+            @Valid @RequestBody CreateUserRequest request) {
+        Map<String, Object> result = userService.createUser(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Tạo tài khoản thành công", result));
+    }
+
+    @PutMapping("/users/{id}/status")
+    public ResponseEntity<ApiResponse<Void>> toggleUserStatus(@PathVariable Long id) {
+        User user = userService.toggleUserStatus(id);
+        return ResponseEntity.ok(ApiResponse.success(
+                "Đã " + (user.getStatus() == com.example.demograduation.enums.UserStatus.LOCKED ? "khóa" : "mở khóa") + " tài khoản: " + user.getUsername()));
+    }
+
+    @PutMapping("/users/{id}/reset-password")
+    public ResponseEntity<ApiResponse<Void>> resetPassword(
+            @PathVariable Long id,
+            @Valid @RequestBody ResetPasswordRequest request) {
+        userService.resetPassword(id, request);
+        return ResponseEntity.ok(ApiResponse.success("Đặt lại mật khẩu thành công"));
+    }
+
+    // ===================== DEPARTMENT MANAGEMENT =====================
+    @GetMapping("/departments")
+    public ResponseEntity<ApiResponse<List<Department>>> getAllDepartments() {
+        List<Department> departments = departmentService.getAllDepartments();
+        return ResponseEntity.ok(ApiResponse.success("Danh sách chuyên khoa", departments));
+    }
+
+    @PostMapping("/departments")
+    public ResponseEntity<ApiResponse<Department>> createDepartment(@RequestBody Department department) {
+        Department saved = departmentService.createDepartment(department);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Thêm chuyên khoa thành công", saved));
+    }
+
+    @PutMapping("/departments/{id}")
+    public ResponseEntity<ApiResponse<Department>> updateDepartment(
+            @PathVariable Integer id, @RequestBody Department department) {
+        Department saved = departmentService.updateDepartment(id, department);
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật chuyên khoa thành công", saved));
+    }
+
+    @DeleteMapping("/departments/{id}")
+    public ResponseEntity<ApiResponse<Void>> deleteDepartment(@PathVariable Integer id) {
+        departmentService.deleteDepartment(id);
+        return ResponseEntity.ok(ApiResponse.success("Xóa chuyên khoa thành công"));
+    }
+
+    // ===================== ANALYTICS =====================
     @GetMapping("/analytics/dashboard")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getDashboardSummary(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
@@ -118,5 +189,154 @@ public class AdminController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
         Map<String, Object> data = analyticsService.getTopIcd10Diagnoses(startDate, endDate);
         return ResponseEntity.ok(ApiResponse.success("Top 10 mã bệnh ICD-10", data));
+    }
+
+    // ===================== DOCTOR SHIFTS & DAILY REVENUE =====================
+    @GetMapping("/doctor-shifts")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getDoctorShifts(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) Long doctorId,
+            @RequestParam(required = false) Integer departmentId,
+            @RequestParam(required = false) String status) {
+
+        LocalDate queryDate = (date != null) ? date : LocalDate.now();
+
+        List<Appointment> allDayAppointments = (doctorId != null)
+                ? appointmentRepository.findDayShiftsByDoctorWithDetails(queryDate, doctorId)
+                : appointmentRepository.findDayShiftsWithDetails(queryDate);
+
+        // Filter by department if requested
+        if (departmentId != null) {
+            allDayAppointments = allDayAppointments.stream()
+                    .filter(a -> a.getSlot().getDoctor().getDepartment().getId().equals(departmentId))
+                    .toList();
+        }
+
+        // Filter by status if requested
+        if (status != null && !status.trim().isEmpty() && !status.equalsIgnoreCase("ALL")) {
+            allDayAppointments = allDayAppointments.stream()
+                    .filter(a -> a.getStatus().name().equalsIgnoreCase(status.trim()))
+                    .toList();
+        }
+
+        // Aggregate statistics
+        int total = allDayAppointments.size();
+        long completedCount = allDayAppointments.stream()
+                .filter(a -> a.getStatus() == com.example.demograduation.enums.AppointmentStatus.COMPLETED)
+                .count();
+        long inProgressCount = allDayAppointments.stream()
+                .filter(a -> a.getStatus() == com.example.demograduation.enums.AppointmentStatus.IN_PROGRESS)
+                .count();
+        long checkedInCount = allDayAppointments.stream()
+                .filter(a -> a.getStatus() == com.example.demograduation.enums.AppointmentStatus.CHECKED_IN)
+                .count();
+        long confirmedCount = allDayAppointments.stream()
+                .filter(a -> a.getStatus() == com.example.demograduation.enums.AppointmentStatus.CONFIRMED)
+                .count();
+        long pendingCount = allDayAppointments.stream()
+                .filter(a -> a.getStatus() == com.example.demograduation.enums.AppointmentStatus.PENDING_PAYMENT)
+                .count();
+        long cancelledCount = allDayAppointments.stream()
+                .filter(a -> a.getStatus() == com.example.demograduation.enums.AppointmentStatus.CANCELLED)
+                .count();
+
+        java.math.BigDecimal totalRevenue = allDayAppointments.stream()
+                .filter(a -> a.getStatus() == com.example.demograduation.enums.AppointmentStatus.COMPLETED
+                        || a.getStatus() == com.example.demograduation.enums.AppointmentStatus.CONFIRMED
+                        || a.getStatus() == com.example.demograduation.enums.AppointmentStatus.CHECKED_IN
+                        || a.getStatus() == com.example.demograduation.enums.AppointmentStatus.IN_PROGRESS)
+                .map(a -> a.getSlot().getDoctor().getConsultationFee() != null 
+                        ? a.getSlot().getDoctor().getConsultationFee() : java.math.BigDecimal.ZERO)
+                .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+
+        // Group by doctor
+        Map<Long, List<Appointment>> byDoctor = allDayAppointments.stream()
+                .collect(Collectors.groupingBy(a -> a.getSlot().getDoctor().getId()));
+
+        List<Map<String, Object>> doctorBreakdown = new ArrayList<>();
+        List<Doctor> allDoctors = doctorRepository.findAll();
+        for (Doctor doc : allDoctors) {
+            List<Appointment> docAppts = byDoctor.getOrDefault(doc.getId(), Collections.emptyList());
+            long docCompleted = docAppts.stream()
+                    .filter(a -> a.getStatus() == com.example.demograduation.enums.AppointmentStatus.COMPLETED)
+                    .count();
+            long docActive = docAppts.stream()
+                    .filter(a -> a.getStatus() == com.example.demograduation.enums.AppointmentStatus.CONFIRMED
+                            || a.getStatus() == com.example.demograduation.enums.AppointmentStatus.CHECKED_IN
+                            || a.getStatus() == com.example.demograduation.enums.AppointmentStatus.IN_PROGRESS
+                            || a.getStatus() == com.example.demograduation.enums.AppointmentStatus.COMPLETED)
+                    .count();
+            java.math.BigDecimal docRevenue = (doc.getConsultationFee() != null)
+                    ? doc.getConsultationFee().multiply(java.math.BigDecimal.valueOf(docActive))
+                    : java.math.BigDecimal.ZERO;
+
+            Map<String, Object> docMap = new LinkedHashMap<>();
+            docMap.put("doctorId", doc.getId());
+            docMap.put("doctorName", doc.getUser().getFullName());
+            docMap.put("doctorTitle", doc.getTitle());
+            docMap.put("departmentName", doc.getDepartment().getName());
+            docMap.put("consultationFee", doc.getConsultationFee());
+            docMap.put("totalAppointments", docAppts.size());
+            docMap.put("completedAppointments", docCompleted);
+            docMap.put("revenue", docRevenue);
+            doctorBreakdown.add(docMap);
+        }
+
+        // Format detailed appointment records
+        List<Map<String, Object>> appointmentItems = allDayAppointments.stream().map(a -> {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", a.getId());
+            item.put("appointmentCode", a.getAppointmentCode());
+            item.put("queueNumber", a.getQueueNumber());
+            item.put("status", a.getStatus().name());
+            item.put("bookingTime", a.getBookingTime());
+            item.put("symptoms", a.getSymptoms());
+            item.put("patientName", a.getPatientProfile().getFullName());
+            item.put("patientPhone", a.getPatientProfile().getPhoneNumber());
+            item.put("doctorId", a.getSlot().getDoctor().getId());
+            item.put("doctorName", a.getSlot().getDoctor().getUser().getFullName());
+            item.put("doctorTitle", a.getSlot().getDoctor().getTitle());
+            item.put("departmentName", a.getSlot().getDoctor().getDepartment().getName());
+            item.put("date", a.getSlot().getDate().toString());
+            item.put("startTime", a.getSlot().getStartTime().toString());
+            item.put("endTime", a.getSlot().getEndTime().toString());
+            item.put("consultationFee", a.getSlot().getDoctor().getConsultationFee());
+            return item;
+        }).collect(Collectors.toList());
+
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("date", queryDate.toString());
+        summary.put("totalAppointments", total);
+        summary.put("completedAppointments", completedCount);
+        summary.put("inProgressAppointments", inProgressCount);
+        summary.put("checkedInAppointments", checkedInCount);
+        summary.put("confirmedAppointments", confirmedCount);
+        summary.put("pendingPaymentAppointments", pendingCount);
+        summary.put("cancelledAppointments", cancelledCount);
+        summary.put("totalRevenue", totalRevenue);
+        summary.put("doctorBreakdown", doctorBreakdown);
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("date", queryDate.toString());
+        response.put("summary", summary);
+        response.put("appointments", appointmentItems);
+
+        return ResponseEntity.ok(ApiResponse.success("Báo cáo ca khám và doanh thu trong ngày", response));
+    }
+
+    // ===================== PAYMENT CONFIGURATION =====================
+    @GetMapping("/payment-config")
+    public ResponseEntity<ApiResponse<PaymentConfig>> getPaymentConfig() {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Cấu hình thanh toán VietQR", 
+                paymentConfigService.getPaymentConfig()
+        ));
+    }
+
+    @PutMapping("/payment-config")
+    public ResponseEntity<ApiResponse<PaymentConfig>> updatePaymentConfig(
+            @RequestBody PaymentConfig request) {
+        PaymentConfig updated = paymentConfigService.updatePaymentConfig(request);
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật cấu hình thanh toán thành công", updated));
     }
 }

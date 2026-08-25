@@ -16,7 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -45,9 +44,11 @@ public class ReceptionServiceImpl implements ReceptionService {
         appointment.setStatus(AppointmentStatus.CHECKED_IN);
 
         Long doctorId = appointment.getSlot().getDoctor().getId();
-        List<Appointment> checkedInToday = appointmentRepository
-                .findBySlotDoctorIdAndStatusOrderByQueueNumberAsc(doctorId, AppointmentStatus.CHECKED_IN);
-        int queueNumber = checkedInToday.size() + 1;
+        // Đếm tất cả BN đã check-in trong ngày (bao gồm CHECKED_IN, IN_PROGRESS, COMPLETED)
+        // để đảm bảo số thứ tự tăng dần liên tục, không bị trùng
+        long countCheckedIn = appointmentRepository.countCheckedInTodayByDoctor(
+                doctorId, LocalDate.now());
+        int queueNumber = (int) countCheckedIn + 1;
         appointment.setQueueNumber(queueNumber);
 
         appointmentRepository.save(appointment);
@@ -89,6 +90,7 @@ public class ReceptionServiceImpl implements ReceptionService {
                 .height(request.getHeight())
                 .bloodPressure(request.getBloodPressure())
                 .pulse(request.getPulse())
+                .temperature(request.getTemperature())
                 .build();
 
         return vitalSignRepository.save(vitalSign);

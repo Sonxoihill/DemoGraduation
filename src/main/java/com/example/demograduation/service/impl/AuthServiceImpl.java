@@ -7,6 +7,7 @@ import com.example.demograduation.entity.Role;
 import com.example.demograduation.entity.User;
 import com.example.demograduation.enums.RoleName;
 import com.example.demograduation.exception.BadRequestException;
+import com.example.demograduation.exception.ResourceNotFoundException;
 import com.example.demograduation.repository.RoleRepository;
 import com.example.demograduation.repository.UserRepository;
 import com.example.demograduation.security.JwtTokenProvider;
@@ -124,5 +125,19 @@ public class AuthServiceImpl implements AuthService {
                         .map(role -> role.getName().name())
                         .collect(Collectors.toList())
         );
+    }
+
+    @Override
+    @Transactional
+    public void changePassword(String username, com.example.demograduation.dto.request.ChangePasswordRequest request) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResourceNotFoundException("Người dùng", "username", username));
+
+        if (!passwordEncoder.matches(request.getOldPassword(), user.getPassword())) {
+            throw new BadRequestException("Mật khẩu cũ không đúng");
+        }
+
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
     }
 }

@@ -77,8 +77,13 @@ public class BookingServiceImpl implements BookingService {
         Appointment appointment = appointmentRepository.findByAppointmentCode(appointmentCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Lịch hẹn", "mã", appointmentCode));
 
+        if (appointment.getStatus() == AppointmentStatus.CONFIRMED) {
+            log.info("Lịch hẹn {} đã được xác nhận thanh toán trước đó", appointmentCode);
+            return appointment;
+        }
+
         if (appointment.getStatus() != AppointmentStatus.PENDING_PAYMENT) {
-            throw new BadRequestException("Lịch hẹn không ở trạng thái chờ thanh toán");
+            throw new BadRequestException("Lịch hẹn không ở trạng thái chờ thanh toán (Trạng thái hiện tại: " + appointment.getStatus() + ")");
         }
 
         appointment.setStatus(AppointmentStatus.CONFIRMED);

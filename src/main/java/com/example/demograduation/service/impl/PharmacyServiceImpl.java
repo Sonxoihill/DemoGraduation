@@ -31,14 +31,7 @@ public class PharmacyServiceImpl implements PharmacyService {
     @Override
     @Transactional(readOnly = true)
     public List<MedicalRecord> getPendingPrescriptions() {
-        return medicalRecordRepository.findAll().stream()
-                .filter(record -> record.getAppointment().getStatus() == AppointmentStatus.COMPLETED)
-                .filter(record -> {
-                    List<PrescriptionItem> items = prescriptionItemRepository
-                            .findByMedicalRecordId(record.getId());
-                    return items.stream().anyMatch(item -> !item.getDispensed());
-                })
-                .toList();
+        return medicalRecordRepository.findPendingPrescriptions();
     }
 
     @Override

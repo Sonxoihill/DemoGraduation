@@ -102,6 +102,7 @@ public class DoctorServiceImpl implements DoctorService {
                         .medication(medication)
                         .quantity(itemReq.getQuantity())
                         .instruction(itemReq.getInstruction())
+                        .unitPrice(medication.getPrice())
                         .build();
                 items.add(item);
             }

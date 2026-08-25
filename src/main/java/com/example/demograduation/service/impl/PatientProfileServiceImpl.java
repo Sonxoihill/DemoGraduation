@@ -64,8 +64,11 @@ public class PatientProfileServiceImpl implements PatientProfileService {
 
     @Override
     @Transactional
-    public PatientProfile updateProfile(Long profileId, PatientProfileRequest request) {
+    public PatientProfile updateProfile(Long profileId, Long userId, PatientProfileRequest request) {
         PatientProfile profile = getProfileById(profileId);
+        if (!profile.getUser().getId().equals(userId)) {
+            throw new BadRequestException("Bạn không có quyền chỉnh sửa hồ sơ này");
+        }
         profile.setFullName(request.getFullName());
         profile.setGender(request.getGender());
         profile.setDob(request.getDob());
@@ -77,8 +80,11 @@ public class PatientProfileServiceImpl implements PatientProfileService {
 
     @Override
     @Transactional
-    public void deleteProfile(Long profileId) {
+    public void deleteProfile(Long profileId, Long userId) {
         PatientProfile profile = getProfileById(profileId);
+        if (!profile.getUser().getId().equals(userId)) {
+            throw new BadRequestException("Bạn không có quyền xóa hồ sơ này");
+        }
         profileRepository.delete(profile);
     }
 }

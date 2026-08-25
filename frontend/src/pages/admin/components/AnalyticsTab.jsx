@@ -1,0 +1,159 @@
+﻿import React, { useState, useEffect } from 'react';
+import axiosClient from '../../../api/axiosClient';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  Legend
+} from 'recharts';
+import { BarChart3, TrendingUp, AlertTriangle, Pill } from 'lucide-react';
+
+const COLORS = ['#14b8a6', '#0284c7', '#8b5cf6', '#f59e0b', '#ef4444', '#10b981'];
+
+const AnalyticsTab = () => {
+  const [revenueData, setRevenueData] = useState([]);
+  const [topDiseases, setTopDiseases] = useState([]);
+  const [lowStockMeds, setLowStockMeds] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchAnalyticsData();
+  }, []);
+
+  const fetchAnalyticsData = async () => {
+    setLoading(true);
+    try {
+      const startDate = new Date(Date.now() - 30 * 86400000).toISOString().split('T')[0];
+      const endDate = new Date().toISOString().split('T')[0];
+
+      const revenueRes = await axiosClient.get(`/admin/analytics/revenue?startDate=${startDate}&endDate=${endDate}`);
+      if (revenueRes.success) setRevenueData(revenueRes.data?.dailyBreakdown || []);
+
+      const diseasesRes = await axiosClient.get(`/admin/analytics/top-icd10?startDate=${startDate}&endDate=${endDate}`);
+      if (diseasesRes.success) {
+        const topData = diseasesRes.data?.topDiagnoses || [];
+        setTopDiseases(topData.map(d => ({ code: d.icd10Code, nameVi: d.diseaseName, count: d.count })));
+      }
+
+      const lowStockRes = await axiosClient.get('/admin/medications/low-stock');
+      if (lowStockRes.success) setLowStockMeds(lowStockRes.data || []);
+    } catch (err) {
+      console.error('Lỗi tải dữ liệu analytics:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Daily Revenue Chart */}
+        <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-xs space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-gray-800 text-sm flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-blue-600" />
+              Doanh Thu Khám Bệnh 30 Ngày Gần Nhất
+            </h3>
+            <span className="text-[11px] text-gray-400 font-bold">VNĐ</span>
+          </div>
+
+          <div className="h-64 w-full">
+            {revenueData.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-gray-400">
+                Chưa có dữ liệu doanh thu trong khoảng thời gian này
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={revenueData} margin={{ top: 10, right: 10, left: 0, bottom: 20 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                  <XAxis dataKey="date" tick={{ fontSize: 10 }} tickLine={false} />
+                  <YAxis tick={{ fontSize: 10 }} tickLine={false} tickFormatter={(v) => `${v / 1000}k`} />
+                  <Tooltip
+                    formatter={(value) => [`${Number(value).toLocaleString('vi-VN')} đ`, 'Doanh thu']}
+                    contentStyle={{ borderRadius: '1rem', border: '1px solid #e2e8f0', fontSize: '12px' }}
+                  />
+                  <Bar dataKey="revenue" fill="#0d9488" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </div>
+
+        {/* Top ICD-10 Pie Chart */}
+        <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-xs space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-gray-800 text-sm flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-blue-600" />
+              Mô Hình Bệnh Tật (Top 10 ICD-10)
+            </h3>
+            <span className="text-[11px] text-gray-400 font-bold">Tỷ trọng ca khám</span>
+          </div>
+
+          <div className="h-64 w-full">
+            {topDiseases.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-gray-400">
+                Chưa có dữ liệu chẩn đoán ICD-10
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={topDiseases}
+                    dataKey="count"
+                    nameKey="nameVi"
+                    cx="50%"
+                    cy="50%"
+                    outerRadius={80}
+                    label={({ code }) => code}
+                  >
+                    {topDiseases.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    formatter={(value, name, item) => [`${value} ca (${item.payload.code})`, name]}
+                    contentStyle={{ borderRadius: '1rem', border: '1px solid #e2e8f0', fontSize: '12px' }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '10px' }} />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Low Stock Warning Box */}
+      {lowStockMeds.length > 0 && (
+        <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-6 space-y-3">
+          <div className="flex items-center gap-2 text-amber-800 font-bold text-sm">
+            <AlertTriangle className="w-5 h-5 text-amber-600" />
+            <span>Cảnh Báo Kho Dược: {lowStockMeds.length} loại thuốc dưới ngưỡng an toàn</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+            {lowStockMeds.map((m) => (
+              <div key={m.id} className="bg-white p-3.5 rounded-lg border border-amber-200 shadow-xs flex items-center justify-between text-xs">
+                <div>
+                  <div className="font-bold text-gray-900">{m.name}</div>
+                  <div className="text-[10px] text-gray-500">Vị trí: {m.shelfLocation || 'Chưa định vị'}</div>
+                </div>
+                <div className="text-right">
+                  <div className="font-bold text-red-600 font-mono">{m.stockQuantity} {m.unit}</div>
+                  <div className="text-[10px] text-amber-700">Ngưỡng: {m.minThreshold}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default AnalyticsTab;

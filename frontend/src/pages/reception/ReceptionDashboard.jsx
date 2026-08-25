@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import axiosClient from '../../api/axiosClient';
 import {
   UserCheck,
@@ -15,7 +15,8 @@ import {
   Building2,
   Calendar,
   Clock,
-  Send
+  Send,
+  Thermometer
 } from 'lucide-react';
 
 const ReceptionDashboard = () => {
@@ -33,7 +34,8 @@ const ReceptionDashboard = () => {
     weight: '65',
     height: '170',
     bloodPressure: '120/80',
-    pulse: '75'
+    pulse: '75',
+    temperature: '36.5'
   });
   const [vitalSaved, setVitalSaved] = useState(false);
 
@@ -86,7 +88,8 @@ const ReceptionDashboard = () => {
         weight: parseFloat(vitalForm.weight),
         height: parseFloat(vitalForm.height),
         bloodPressure: vitalForm.bloodPressure,
-        pulse: parseInt(vitalForm.pulse, 10)
+        pulse: parseInt(vitalForm.pulse, 10),
+        temperature: parseFloat(vitalForm.temperature)
       });
       if (res.success) {
         setVitalSaved(true);
@@ -101,14 +104,14 @@ const ReceptionDashboard = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
       {/* Page Header */}
-      <div className="flex items-center justify-between bg-gradient-to-r from-emerald-800 to-teal-700 p-8 rounded-3xl text-white shadow-xl">
+      <div className="flex items-center justify-between bg-blue-700 p-8 rounded-xl text-white shadow-xl">
         <div>
-          <span className="text-xs uppercase font-bold tracking-wider text-emerald-200">Phân Hệ Điều Dưỡng & Quầy Tiếp Đón</span>
-          <h1 className="text-2xl sm:text-3xl font-black mt-1 flex items-center gap-2">
-            <UserCheck className="w-8 h-8 text-emerald-300" />
+          <span className="text-xs uppercase font-bold tracking-wider text-green-200">Phân Hệ Điều Dưỡng & Quầy Tiếp Đón</span>
+          <h1 className="text-2xl sm:text-3xl font-bold mt-1 flex items-center gap-2">
+            <UserCheck className="w-8 h-8 text-green-300" />
             Check-in & Điều Phối Hàng Đợi
           </h1>
-          <p className="text-xs text-emerald-100 mt-1">
+          <p className="text-xs text-green-100 mt-1">
             Quét mã QR / Tra cứu SĐT để xác nhận bệnh nhân đến viện và nhập chỉ số sinh tồn
           </p>
         </div>
@@ -118,9 +121,9 @@ const ReceptionDashboard = () => {
         {/* Left Column: Search & Check-in */}
         <div className="space-y-6">
           {/* Card 1: Check-in bằng QR Code */}
-          <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-md space-y-4">
-            <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
-              <QrCode className="w-5 h-5 text-teal-600" />
+          <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-md space-y-4">
+            <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">
+              <QrCode className="w-5 h-5 text-blue-600" />
               1. Quét Mã QR hoặc Nhập Mã Lịch Hẹn
             </h2>
 
@@ -130,12 +133,12 @@ const ReceptionDashboard = () => {
                 value={appointmentCode}
                 onChange={(e) => setAppointmentCode(e.target.value)}
                 placeholder="Nhập mã lịch hẹn (ví dụ: A1B2C3D4)..."
-                className="flex-1 px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500 uppercase"
+                className="flex-1 px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold font-mono text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 uppercase"
               />
               <button
                 type="submit"
                 disabled={loading}
-                className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-md flex items-center gap-1.5 transition disabled:opacity-50"
+                className="px-5 py-2.5 bg-green-600 hover:bg-green-700 text-white font-bold text-xs rounded-xl shadow-md flex items-center gap-1.5 transition disabled:opacity-50"
               >
                 <Send className="w-4 h-4" />
                 <span>Check-in</span>
@@ -144,9 +147,9 @@ const ReceptionDashboard = () => {
           </div>
 
           {/* Card 2: Tra cứu theo SĐT */}
-          <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-md space-y-4">
-            <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
-              <Phone className="w-5 h-5 text-teal-600" />
+          <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-md space-y-4">
+            <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">
+              <Phone className="w-5 h-5 text-blue-600" />
               2. Tra Cứu Nhanh Bằng Số Điện Thoại
             </h2>
 
@@ -156,12 +159,12 @@ const ReceptionDashboard = () => {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="Nhập SĐT bệnh nhân..."
-                className="flex-1 px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                className="flex-1 px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               <button
                 type="submit"
                 disabled={loading}
-                className="px-5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-xl shadow-md flex items-center gap-1.5 transition disabled:opacity-50"
+                className="px-5 py-2.5 bg-gray-800 hover:bg-gray-900 text-white font-bold text-xs rounded-xl shadow-md flex items-center gap-1.5 transition disabled:opacity-50"
               >
                 <Search className="w-4 h-4" />
                 <span>Tìm Lịch Hẹn</span>
@@ -170,15 +173,15 @@ const ReceptionDashboard = () => {
           </div>
 
           {error && (
-            <div className="p-4 bg-red-50 border border-red-200 text-red-700 text-xs rounded-2xl flex items-center gap-2">
+            <div className="p-4 bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg flex items-center gap-2">
               <AlertCircle className="w-5 h-5 shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
           {successMsg && (
-            <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-2xl flex items-center gap-2 font-bold">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+            <div className="p-4 bg-green-50 border border-green-200 text-green-800 text-xs rounded-lg flex items-center gap-2 font-bold">
+              <CheckCircle2 className="w-5 h-5 text-green-600 shrink-0" />
               <span>{successMsg}</span>
             </div>
           )}
@@ -187,50 +190,50 @@ const ReceptionDashboard = () => {
         {/* Right Column: Vital Signs & Queue Info */}
         <div className="space-y-6">
           {foundAppt ? (
-            <div className="bg-white p-6 rounded-3xl border-2 border-teal-500 shadow-xl space-y-6">
-              <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+            <div className="bg-white p-6 rounded-xl border-2 border-blue-500 shadow-xl space-y-6">
+              <div className="flex items-center justify-between pb-4 border-b border-gray-100">
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-slate-400">Thông tin Lịch Hẹn Chờ Khám</span>
-                  <h3 className="text-lg font-black text-slate-800">{foundAppt.patientProfile?.fullName}</h3>
-                  <p className="text-xs text-slate-500">Mã lịch hẹn: <span className="font-mono font-bold text-teal-700">{foundAppt.appointmentCode}</span></p>
+                  <span className="text-[10px] uppercase font-bold text-gray-400">Thông tin Lịch Hẹn Chờ Khám</span>
+                  <h3 className="text-lg font-bold text-gray-800">{foundAppt.patientProfile?.fullName}</h3>
+                  <p className="text-xs text-gray-500">Mã lịch hẹn: <span className="font-mono font-bold text-blue-700">{foundAppt.appointmentCode}</span></p>
                 </div>
                 {foundAppt.queueNumber > 0 && (
-                  <div className="bg-gradient-to-br from-red-500 to-rose-600 text-white p-3 rounded-2xl text-center shadow-lg shadow-red-500/20 min-w-[90px]">
+                  <div className="bg-red-600 text-white p-3 rounded-lg text-center shadow-sm min-w-[90px]">
                     <span className="block text-[10px] uppercase font-bold text-red-100">Số Thứ Tự</span>
-                    <span className="text-2xl font-black">#{foundAppt.queueNumber}</span>
+                    <span className="text-2xl font-bold">#{foundAppt.queueNumber}</span>
                   </div>
                 )}
               </div>
 
               {/* Doctor & Room */}
-              <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 p-4 rounded-2xl border border-slate-100">
+              <div className="grid grid-cols-2 gap-3 text-xs bg-gray-50 p-4 rounded-lg border border-gray-100">
                 <div>
-                  <span className="text-slate-400 block">Bác sĩ phụ trách:</span>
-                  <span className="font-bold text-slate-800">{foundAppt.slot?.doctor?.user?.fullName}</span>
+                  <span className="text-gray-400 block">Bác sĩ phụ trách:</span>
+                  <span className="font-bold text-gray-800">{foundAppt.slot?.doctor?.user?.fullName}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block">Chuyên khoa / Phòng:</span>
-                  <span className="font-bold text-teal-700">{foundAppt.slot?.doctor?.department?.name}</span>
+                  <span className="text-gray-400 block">Chuyên khoa / Phòng:</span>
+                  <span className="font-bold text-blue-700">{foundAppt.slot?.doctor?.department?.name}</span>
                 </div>
               </div>
 
               {/* Form Vital Signs */}
               <div className="space-y-4 pt-2">
-                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
                   <Activity className="w-4 h-4 text-rose-500" />
                   Nhập Chỉ Số Sinh Tồn (Vital Signs):
                 </h4>
 
                 {vitalSaved ? (
-                  <div className="p-3.5 bg-emerald-50 text-emerald-800 text-xs rounded-xl font-bold border border-emerald-200 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <div className="p-3.5 bg-green-50 text-green-800 text-xs rounded-xl font-bold border border-green-200 flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-green-600" />
                     Đã lưu chỉ số sinh tồn thành công vào bệnh án điện tử!
                   </div>
                 ) : (
                   <form onSubmit={handleSaveVitalSigns} className="space-y-3">
                     <div className="grid grid-cols-2 gap-3 text-xs">
                       <div>
-                        <label className="block text-slate-600 font-bold mb-1 flex items-center gap-1">
+                        <label className="block text-gray-600 font-bold mb-1 flex items-center gap-1">
                           <Ruler className="w-3.5 h-3.5 text-blue-500" /> Chiều cao (cm)
                         </label>
                         <input
@@ -239,12 +242,12 @@ const ReceptionDashboard = () => {
                           required
                           value={vitalForm.height}
                           onChange={(e) => setVitalForm({ ...vitalForm, height: e.target.value })}
-                          className="w-full p-2 bg-slate-50 border rounded-xl font-bold"
+                          className="w-full p-2 bg-gray-50 border rounded-xl font-bold"
                         />
                       </div>
                       <div>
-                        <label className="block text-slate-600 font-bold mb-1 flex items-center gap-1">
-                          <Scale className="w-3.5 h-3.5 text-emerald-500" /> Cân nặng (kg)
+                        <label className="block text-gray-600 font-bold mb-1 flex items-center gap-1">
+                          <Scale className="w-3.5 h-3.5 text-green-500" /> Cân nặng (kg)
                         </label>
                         <input
                           type="number"
@@ -252,11 +255,11 @@ const ReceptionDashboard = () => {
                           required
                           value={vitalForm.weight}
                           onChange={(e) => setVitalForm({ ...vitalForm, weight: e.target.value })}
-                          className="w-full p-2 bg-slate-50 border rounded-xl font-bold"
+                          className="w-full p-2 bg-gray-50 border rounded-xl font-bold"
                         />
                       </div>
                       <div>
-                        <label className="block text-slate-600 font-bold mb-1 flex items-center gap-1">
+                        <label className="block text-gray-600 font-bold mb-1 flex items-center gap-1">
                           <Activity className="w-3.5 h-3.5 text-purple-500" /> Huyết áp (mmHg)
                         </label>
                         <input
@@ -265,11 +268,11 @@ const ReceptionDashboard = () => {
                           placeholder="120/80"
                           value={vitalForm.bloodPressure}
                           onChange={(e) => setVitalForm({ ...vitalForm, bloodPressure: e.target.value })}
-                          className="w-full p-2 bg-slate-50 border rounded-xl font-bold"
+                          className="w-full p-2 bg-gray-50 border rounded-xl font-bold"
                         />
                       </div>
                       <div>
-                        <label className="block text-slate-600 font-bold mb-1 flex items-center gap-1">
+                        <label className="block text-gray-600 font-bold mb-1 flex items-center gap-1">
                           <Heart className="w-3.5 h-3.5 text-rose-500" /> Nhịp tim (lần/phút)
                         </label>
                         <input
@@ -277,7 +280,20 @@ const ReceptionDashboard = () => {
                           required
                           value={vitalForm.pulse}
                           onChange={(e) => setVitalForm({ ...vitalForm, pulse: e.target.value })}
-                          className="w-full p-2 bg-slate-50 border rounded-xl font-bold"
+                          className="w-full p-2 bg-gray-50 border rounded-xl font-bold"
+                        />
+                      </div>
+                      <div className="col-span-2 sm:col-span-1">
+                        <label className="block text-gray-600 font-bold mb-1 flex items-center gap-1">
+                          <Thermometer className="w-3.5 h-3.5 text-orange-500" /> Nhiệt độ (°C)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          required
+                          value={vitalForm.temperature}
+                          onChange={(e) => setVitalForm({ ...vitalForm, temperature: e.target.value })}
+                          className="w-full p-2 bg-gray-50 border rounded-xl font-bold"
                         />
                       </div>
                     </div>
@@ -294,10 +310,10 @@ const ReceptionDashboard = () => {
               </div>
             </div>
           ) : (
-            <div className="bg-white p-12 rounded-3xl border border-slate-200 text-center space-y-3">
-              <UserCheck className="w-12 h-12 text-slate-300 mx-auto" />
-              <h3 className="text-slate-700 font-bold text-base">Vui lòng Check-in mã QR hoặc Tìm SĐT</h3>
-              <p className="text-slate-400 text-xs max-w-xs mx-auto">
+            <div className="bg-white p-12 rounded-xl border border-gray-200 text-center space-y-3">
+              <UserCheck className="w-12 h-12 text-gray-300 mx-auto" />
+              <h3 className="text-gray-700 font-bold text-base">Vui lòng Check-in mã QR hoặc Tìm SĐT</h3>
+              <p className="text-gray-400 text-xs max-w-xs mx-auto">
                 Sau khi xác nhận check-in, thông tin bệnh nhân và biểu mẫu nhập chỉ số sinh tồn sẽ hiển thị tại đây.
               </p>
             </div>

@@ -26,6 +26,7 @@ public class DataInitializer implements CommandLineRunner {
     private final DoctorRepository doctorRepository;
     private final Icd10DiseaseRepository icd10DiseaseRepository;
     private final MedicationRepository medicationRepository;
+    private final PaymentConfigRepository paymentConfigRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Override
@@ -36,6 +37,21 @@ public class DataInitializer implements CommandLineRunner {
         initDoctors();
         initIcd10Diseases();
         initMedications();
+        initPaymentConfig();
+    }
+
+    private void initPaymentConfig() {
+        if (paymentConfigRepository.count() == 0) {
+            paymentConfigRepository.save(PaymentConfig.builder()
+                    .bankId("MB")
+                    .bankName("Ngân hàng TMCP Quân Đội (MB Bank)")
+                    .accountNo("0388888888")
+                    .accountName("BV DAKHOA MINI-HIS")
+                    .template("compact2")
+                    .transferSyntax("KHAM")
+                    .build());
+            log.info("Đã khởi tạo cấu hình thanh toán VietQR mặc định");
+        }
     }
 
     private void initRoles() {

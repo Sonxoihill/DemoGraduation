@@ -29,8 +29,8 @@ public class Appointment {
     @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "user"})
     private PatientProfile patientProfile;
 
-    @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "slot_id", nullable = false, unique = true)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "slot_id", nullable = false)
     @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private Slot slot;
 

@@ -145,11 +145,10 @@ const HomePage = () => {
               <button
                 key={dept.id}
                 onClick={() => handleSelectDepartment(dept.id)}
-                className={`px-4 py-2.5 rounded-2xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-2 border ${
-                  isSelected
+                className={`px-4 py-2.5 rounded-2xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-2 border ${isSelected
                     ? 'bg-teal-600 text-white border-teal-600 shadow-md shadow-teal-600/20 scale-105'
                     : 'bg-white text-slate-700 border-slate-200 hover:border-teal-300 hover:bg-slate-50'
-                }`}
+                  }`}
               >
                 <Stethoscope className={`w-4 h-4 ${isSelected ? 'text-white' : 'text-teal-600'}`} />
                 <span>{dept.name}</span>

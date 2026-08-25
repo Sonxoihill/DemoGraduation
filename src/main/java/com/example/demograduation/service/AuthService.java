@@ -11,4 +11,6 @@ public interface AuthService {
     AuthResponse login(LoginRequest request);
 
     AuthResponse refreshToken(String refreshToken);
+
+    void changePassword(String username, com.example.demograduation.dto.request.ChangePasswordRequest request);
 }

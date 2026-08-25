@@ -46,4 +46,9 @@ public class Medication {
 
     @Column(name = "shelf_location", length = 50)
     private String shelfLocation;
+
+    @Version
+    @Column(nullable = false)
+    @Builder.Default
+    private Integer version = 0;
 }

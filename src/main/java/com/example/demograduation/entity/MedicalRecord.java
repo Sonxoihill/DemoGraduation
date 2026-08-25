@@ -5,6 +5,8 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "medical_records")
@@ -35,6 +37,11 @@ public class MedicalRecord {
 
     @Column(name = "diagnosis_conclusion", columnDefinition = "TEXT")
     private String diagnosisConclusion;
+
+    @OneToMany(mappedBy = "medicalRecord", fetch = FetchType.LAZY)
+    @JsonIgnoreProperties({"medicalRecord", "hibernateLazyInitializer", "handler"})
+    @Builder.Default
+    private List<PrescriptionItem> prescriptionItems = new ArrayList<>();
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;

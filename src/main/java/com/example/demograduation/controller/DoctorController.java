@@ -5,8 +5,10 @@ import com.example.demograduation.dto.response.ApiResponse;
 import com.example.demograduation.entity.Appointment;
 import com.example.demograduation.entity.MedicalRecord;
 import com.example.demograduation.entity.User;
+import com.example.demograduation.entity.VitalSign;
 import com.example.demograduation.exception.ResourceNotFoundException;
 import com.example.demograduation.repository.DoctorRepository;
+import com.example.demograduation.repository.MedicalRecordRepository;
 import com.example.demograduation.repository.UserRepository;
 import com.example.demograduation.repository.VitalSignRepository;
 import com.example.demograduation.service.DoctorService;
@@ -28,6 +30,7 @@ public class DoctorController {
     private final UserRepository userRepository;
     private final DoctorRepository doctorRepository;
     private final VitalSignRepository vitalSignRepository;
+    private final MedicalRecordRepository medicalRecordRepository;
 
     @GetMapping("/queue")
     public ResponseEntity<ApiResponse<List<Appointment>>> getQueue(
@@ -64,6 +67,21 @@ public class DoctorController {
                 "Đã gọi bệnh nhân: " + appointment.getPatientProfile().getFullName(),
                 appointment
         ));
+    }
+
+    @GetMapping("/vital-signs/{appointmentId}")
+    public ResponseEntity<ApiResponse<VitalSign>> getVitalSigns(
+            @PathVariable Long appointmentId) {
+        VitalSign vitalSign = vitalSignRepository.findByAppointmentId(appointmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Chỉ số sinh tồn", "appointmentId", appointmentId));
+        return ResponseEntity.ok(ApiResponse.success("Chỉ số sinh tồn", vitalSign));
+    }
+
+    @GetMapping("/patient-history/{patientProfileId}")
+    public ResponseEntity<ApiResponse<List<MedicalRecord>>> getPatientHistory(
+            @PathVariable Long patientProfileId) {
+        List<MedicalRecord> history = medicalRecordRepository.findByPatientProfileId(patientProfileId);
+        return ResponseEntity.ok(ApiResponse.success("Lịch sử y tế bệnh nhân", history));
     }
 
     private Long getUserId(UserDetails userDetails) {

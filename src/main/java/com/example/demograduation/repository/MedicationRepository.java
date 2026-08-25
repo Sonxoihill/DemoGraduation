@@ -14,5 +14,8 @@ public interface MedicationRepository extends JpaRepository<Medication, Long> {
 
     List<Medication> findByStockQuantityLessThanEqual(Integer threshold);
 
+    @org.springframework.data.jpa.repository.Query("SELECT m FROM Medication m WHERE m.minThreshold IS NOT NULL AND m.stockQuantity <= m.minThreshold")
+    List<Medication> findLowStockMedications();
+
     List<Medication> findByExpirationDateBefore(LocalDate date);
 }

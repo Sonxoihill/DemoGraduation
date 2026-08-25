@@ -16,6 +16,7 @@ import DoctorDashboard from './pages/doctor/DoctorDashboard';
 import PharmacyDashboard from './pages/pharmacy/PharmacyDashboard';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import CorridorQueue from './pages/public/CorridorQueue';
+import PaymentReturn from './pages/patient/PaymentReturn';
 
 function App() {
   return (
@@ -37,6 +38,7 @@ function App() {
                     <Route path="/" element={<HomePage />} />
                     <Route path="/login" element={<Login />} />
                     <Route path="/register" element={<Register />} />
+                    <Route path="/payment-return" element={<PaymentReturn />} />
 
                     {/* Patient Routes */}
                     <Route element={<ProtectedRoute allowedRoles={['ROLE_PATIENT']} />}>

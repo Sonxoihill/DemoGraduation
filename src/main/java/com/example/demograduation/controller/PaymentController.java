@@ -1,0 +1,56 @@
+package com.example.demograduation.controller;
+
+import com.example.demograduation.dto.response.ApiResponse;
+import com.example.demograduation.dto.response.VNPayPaymentResponse;
+import com.example.demograduation.dto.response.VNPayReturnResponse;
+import com.example.demograduation.service.VNPayService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/v1")
+@RequiredArgsConstructor
+@Slf4j
+@Tag(name = "Payment", description = "Các API thanh toán VNPAY & Cổng thanh toán")
+public class PaymentController {
+
+    private final VNPayService vnPayService;
+
+    @Operation(summary = "Tạo liên kết thanh toán VNPAY cho lịch hẹn (Dành cho bệnh nhân)")
+    @PostMapping("/patient/payment/vnpay/create-url")
+    public ResponseEntity<ApiResponse<VNPayPaymentResponse>> createVNPayUrl(
+            @RequestParam String appointmentCode,
+            HttpServletRequest request) {
+        VNPayPaymentResponse response = vnPayService.createPaymentUrl(appointmentCode, request);
+        return ResponseEntity.ok(ApiResponse.success("Tạo URL thanh toán VNPAY thành công", response));
+    }
+
+    @Operation(summary = "Xử lý kết quả trả về từ VNPAY (Return Callback)")
+    @GetMapping("/payment/vnpay-return")
+    public ResponseEntity<ApiResponse<VNPayReturnResponse>> handleVNPayReturn(
+            @RequestParam Map<String, String> queryParams) {
+        log.info("Nhận callback kết quả trả về từ VNPAY: {}", queryParams);
+        VNPayReturnResponse response = vnPayService.processPaymentReturn(queryParams);
+        if (response.isSuccess()) {
+            return ResponseEntity.ok(ApiResponse.success(response.getMessage(), response));
+        } else {
+            return ResponseEntity.ok(ApiResponse.error(response.getMessage(), response));
+        }
+    }
+
+    @Operation(summary = "Xử lý IPN Webhook từ server VNPAY")
+    @GetMapping("/payment/vnpay-ipn")
+    public ResponseEntity<Map<String, String>> handleVNPayIpn(
+            @RequestParam Map<String, String> queryParams) {
+        log.info("Nhận IPN từ VNPAY server: {}", queryParams);
+        Map<String, String> ipnResult = vnPayService.processPaymentIpn(queryParams);
+        return ResponseEntity.ok(ipnResult);
+    }
+}

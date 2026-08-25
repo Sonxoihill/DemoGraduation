@@ -25,6 +25,12 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     List<Appointment> findBySlotDoctorIdAndStatusOrderByQueueNumberAsc(Long doctorId, AppointmentStatus status);
 
+    @Query("SELECT COUNT(a) FROM Appointment a WHERE a.slot.doctor.id = :doctorId " +
+            "AND a.slot.date = :today " +
+            "AND a.status IN ('CHECKED_IN', 'IN_PROGRESS', 'COMPLETED')")
+    long countCheckedInTodayByDoctor(@Param("doctorId") Long doctorId,
+                                     @Param("today") LocalDate today);
+
     @Query("SELECT a FROM Appointment a WHERE a.patientProfile.phoneNumber = :phone " +
             "AND a.slot.date = :today AND a.status = 'CONFIRMED'")
     Optional<Appointment> findTodayConfirmedByPhone(@Param("phone") String phone,
@@ -58,5 +64,26 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             "GROUP BY a.slot.date ORDER BY a.slot.date")
     List<Object[]> dailyRevenue(@Param("startDate") LocalDate startDate,
                                  @Param("endDate") LocalDate endDate);
+
+    @Query("SELECT a FROM Appointment a " +
+            "JOIN FETCH a.slot s " +
+            "JOIN FETCH s.doctor d " +
+            "JOIN FETCH d.user u " +
+            "JOIN FETCH d.department dept " +
+            "JOIN FETCH a.patientProfile p " +
+            "WHERE s.date = :date " +
+            "ORDER BY s.startTime ASC, a.queueNumber ASC")
+    List<Appointment> findDayShiftsWithDetails(@Param("date") LocalDate date);
+
+    @Query("SELECT a FROM Appointment a " +
+            "JOIN FETCH a.slot s " +
+            "JOIN FETCH s.doctor d " +
+            "JOIN FETCH d.user u " +
+            "JOIN FETCH d.department dept " +
+            "JOIN FETCH a.patientProfile p " +
+            "WHERE s.date = :date AND d.id = :doctorId " +
+            "ORDER BY s.startTime ASC, a.queueNumber ASC")
+    List<Appointment> findDayShiftsByDoctorWithDetails(@Param("date") LocalDate date,
+                                                       @Param("doctorId") Long doctorId);
 }
 

@@ -34,6 +34,9 @@ public class PrescriptionItem {
     @Column(length = 255)
     private String instruction;
 
+    @Column(name = "unit_price", precision = 10, scale = 2)
+    private java.math.BigDecimal unitPrice;
+
     @Column(name = "dispensed")
     @Builder.Default
     private Boolean dispensed = false;

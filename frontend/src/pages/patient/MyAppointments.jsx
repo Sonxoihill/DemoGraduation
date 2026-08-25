@@ -12,13 +12,20 @@ import {
   X,
   User,
   Building2,
-  FileText
+  FileText,
+  Pill,
+  ClipboardList,
+  CreditCard
 } from 'lucide-react';
+import PaymentModal from './PaymentModal';
 
 const MyAppointments = () => {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedQrAppt, setSelectedQrAppt] = useState(null);
+  const [selectedPaymentAppt, setSelectedPaymentAppt] = useState(null);
+  const [selectedRecord, setSelectedRecord] = useState(null);
+  const [loadingRecord, setLoadingRecord] = useState(false);
 
   useEffect(() => {
     fetchAppointments();
@@ -48,6 +55,20 @@ const MyAppointments = () => {
       }
     } catch (err) {
       alert(err.message || 'Hủy lịch hẹn thất bại');
+    }
+  };
+
+  const handleViewRecord = async (appointmentId) => {
+    setLoadingRecord(true);
+    try {
+      const res = await axiosClient.get(`/patient/appointments/${appointmentId}/medical-record`);
+      if (res.success) {
+        setSelectedRecord(res.data);
+      }
+    } catch (err) {
+      alert(err.message || 'Không tìm thấy kết quả khám cho lịch hẹn này');
+    } finally {
+      setLoadingRecord(false);
     }
   };
 
@@ -148,7 +169,17 @@ const MyAppointments = () => {
                 </div>
 
                 {/* Actions */}
-                <div className="flex items-center gap-3 shrink-0">
+                <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+                  {appt.status === 'PENDING_PAYMENT' && (
+                    <button
+                      onClick={() => setSelectedPaymentAppt(appt)}
+                      className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs rounded-xl shadow-md flex items-center gap-1.5 transition"
+                    >
+                      <CreditCard className="w-4 h-4" />
+                      <span>Thanh Toán Ngay (VietQR)</span>
+                    </button>
+                  )}
+
                   {appt.status === 'CONFIRMED' && (
                     <button
                       onClick={() => setSelectedQrAppt(appt)}
@@ -156,6 +187,17 @@ const MyAppointments = () => {
                     >
                       <QrCode className="w-4 h-4" />
                       <span>Xem Mã QR Check-in</span>
+                    </button>
+                  )}
+
+                  {appt.status === 'COMPLETED' && (
+                    <button
+                      onClick={() => handleViewRecord(appt.id)}
+                      disabled={loadingRecord}
+                      className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-md flex items-center gap-1.5 transition disabled:opacity-50"
+                    >
+                      <ClipboardList className="w-4 h-4" />
+                      <span>{loadingRecord ? 'Đang tải...' : 'Xem Kết Quả Khám'}</span>
                     </button>
                   )}
 
@@ -173,6 +215,18 @@ const MyAppointments = () => {
             );
           })}
         </div>
+      )}
+
+      {/* Payment Modal for Pending Appointments */}
+      {selectedPaymentAppt && (
+        <PaymentModal
+          appointment={selectedPaymentAppt}
+          onSuccess={() => {
+            setSelectedPaymentAppt(null);
+            fetchAppointments();
+          }}
+          onClose={() => setSelectedPaymentAppt(null)}
+        />
       )}
 
       {/* QR Code Display Modal */}
@@ -204,6 +258,93 @@ const MyAppointments = () => {
                 <span className="text-slate-400">Bệnh nhân:</span>
                 <span className="font-bold">{selectedQrAppt.patientProfile?.fullName}</span>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Medical Record Detail Modal */}
+      {selectedRecord && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white p-6 rounded-3xl shadow-2xl max-w-lg w-full space-y-5 relative animate-in zoom-in duration-150 max-h-[90vh] overflow-y-auto">
+            <button
+              onClick={() => setSelectedRecord(null)}
+              className="absolute top-4 right-4 p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div>
+              <span className="text-[10px] uppercase font-bold text-indigo-600">Kết Quả Khám Bệnh</span>
+              <h3 className="text-lg font-black text-slate-800 mt-1">
+                Bệnh án điện tử
+              </h3>
+            </div>
+
+            {/* Diagnosis */}
+            <div className="p-4 bg-indigo-50 rounded-2xl border border-indigo-200 space-y-2">
+              <h4 className="text-xs font-bold text-indigo-800 uppercase tracking-wider flex items-center gap-1.5">
+                <Stethoscope className="w-4 h-4 text-indigo-600" />
+                Chẩn Đoán (ICD-10)
+              </h4>
+              <p className="text-sm font-bold text-slate-800">
+                {selectedRecord.icd10Disease?.code} — {selectedRecord.icd10Disease?.nameVi || selectedRecord.icd10Disease?.name}
+              </p>
+              {selectedRecord.diagnosisConclusion && (
+                <p className="text-xs text-slate-600 italic">
+                  Kết luận: {selectedRecord.diagnosisConclusion}
+                </p>
+              )}
+              {selectedRecord.clinicalNotes && (
+                <p className="text-xs text-slate-500">
+                  Ghi chú lâm sàng: {selectedRecord.clinicalNotes}
+                </p>
+              )}
+              <p className="text-[10px] text-slate-400 font-mono">
+                Ngày khám: {selectedRecord.createdAt?.substring(0, 10)}
+              </p>
+            </div>
+
+            {/* Prescription Items */}
+            {selectedRecord.prescriptionItems?.length > 0 && (
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <Pill className="w-4 h-4 text-purple-600" />
+                  Đơn Thuốc Được Kê
+                </h4>
+                <div className="border border-slate-200 rounded-2xl overflow-hidden text-xs">
+                  <table className="w-full text-left">
+                    <thead className="bg-slate-100 text-slate-700 uppercase font-bold text-[11px]">
+                      <tr>
+                        <th className="p-3">Tên thuốc</th>
+                        <th className="p-3">Số lượng</th>
+                        <th className="p-3">Cách dùng</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {selectedRecord.prescriptionItems.map((item) => (
+                        <tr key={item.id} className="hover:bg-slate-50">
+                          <td className="p-3 font-bold text-slate-800">
+                            {item.medication?.name}
+                            <span className="block text-[10px] text-slate-400">{item.medication?.activeIngredient}</span>
+                          </td>
+                          <td className="p-3 font-bold text-purple-700">{item.quantity} {item.medication?.unit}</td>
+                          <td className="p-3 text-slate-600 italic">{item.instruction}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            <div className="pt-3 border-t border-slate-100 flex justify-end">
+              <button
+                onClick={() => setSelectedRecord(null)}
+                className="px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition"
+              >
+                Đóng
+              </button>
             </div>
           </div>
         </div>

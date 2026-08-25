@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import axiosClient from '../api/axiosClient';
 import {
   HeartPulse,
   Calendar,
@@ -13,7 +14,11 @@ import {
   User,
   Menu,
   X,
-  FileText
+  FileText,
+  KeyRound,
+  Lock,
+  CheckCircle2,
+  AlertCircle
 } from 'lucide-react';
 
 const Navbar = () => {
@@ -21,9 +26,51 @@ const Navbar = () => {
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  // Change Password state
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [passForm, setPassForm] = useState({ oldPassword: '', newPassword: '', confirmPassword: '' });
+  const [passLoading, setPassLoading] = useState(false);
+  const [passError, setPassError] = useState('');
+  const [passSuccess, setPassSuccess] = useState('');
+
   const handleLogout = () => {
     logout();
     navigate('/login');
+  };
+
+  const handleChangePasswordSubmit = async (e) => {
+    e.preventDefault();
+    setPassError('');
+    setPassSuccess('');
+
+    if (passForm.newPassword !== passForm.confirmPassword) {
+      setPassError('Mật khẩu mới và xác nhận mật khẩu không trùng khớp!');
+      return;
+    }
+    if (passForm.newPassword.length < 6) {
+      setPassError('Mật khẩu mới phải có ít nhất 6 ký tự!');
+      return;
+    }
+
+    setPassLoading(true);
+    try {
+      const res = await axiosClient.post('/auth/change-password', {
+        oldPassword: passForm.oldPassword,
+        newPassword: passForm.newPassword
+      });
+      if (res.success) {
+        setPassSuccess('Đổi mật khẩu thành công!');
+        setPassForm({ oldPassword: '', newPassword: '', confirmPassword: '' });
+        setTimeout(() => {
+          setShowPasswordModal(false);
+          setPassSuccess('');
+        }, 1500);
+      }
+    } catch (err) {
+      setPassError(err.message || 'Đổi mật khẩu thất bại!');
+    } finally {
+      setPassLoading(false);
+    }
   };
 
   return (
@@ -128,7 +175,7 @@ const Navbar = () => {
           {/* User Auth Buttons */}
           <div className="hidden md:flex items-center gap-3">
             {user ? (
-              <div className="flex items-center gap-3 bg-slate-50 pl-3 pr-2 py-1.5 rounded-full border border-slate-200">
+              <div className="flex items-center gap-2 bg-slate-50 pl-3 pr-2 py-1.5 rounded-full border border-slate-200">
                 <div className="w-8 h-8 rounded-full bg-teal-600 text-white flex items-center justify-center text-xs font-bold">
                   {user.fullName?.charAt(0) || 'U'}
                 </div>
@@ -136,6 +183,13 @@ const Navbar = () => {
                   <span className="block text-xs font-bold text-slate-800">{user.fullName}</span>
                   <span className="block text-[10px] text-slate-500 font-medium">@{user.username}</span>
                 </div>
+                <button
+                  onClick={() => { setShowPasswordModal(true); setPassError(''); setPassSuccess(''); }}
+                  className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-full transition"
+                  title="Đổi mật khẩu"
+                >
+                  <KeyRound className="w-4 h-4" />
+                </button>
                 <button
                   onClick={handleLogout}
                   className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-full transition"
@@ -246,11 +300,22 @@ const Navbar = () => {
               <button
                 onClick={() => {
                   setMobileMenuOpen(false);
+                  setShowPasswordModal(true);
+                  setPassError('');
+                  setPassSuccess('');
+                }}
+                className="w-full text-left py-2 text-amber-600 font-medium flex items-center gap-1"
+              >
+                <KeyRound className="w-4 h-4" /> Đổi mật khẩu
+              </button>
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false);
                   handleLogout();
                 }}
-                className="w-full text-left py-2 text-red-600 font-medium"
+                className="w-full text-left py-2 text-red-600 font-medium flex items-center gap-1"
               >
-                Đăng xuất
+                <LogOut className="w-4 h-4" /> Đăng xuất
               </button>
             </>
           ) : (
@@ -273,8 +338,97 @@ const Navbar = () => {
           )}
         </div>
       )}
+
+      {/* Change Password Modal */}
+      {showPasswordModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white p-6 rounded-3xl shadow-2xl max-w-sm w-full space-y-4 relative animate-in zoom-in duration-150">
+            <button
+              onClick={() => setShowPasswordModal(false)}
+              className="absolute top-4 right-4 p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-2">
+              <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold">
+                <KeyRound className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-800">Đổi Mật Khẩu</h3>
+                <p className="text-xs text-slate-500">Cập nhật mật khẩu tài khoản cá nhân</p>
+              </div>
+            </div>
+
+            {passError && (
+              <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl flex items-center gap-1.5">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{passError}</span>
+              </div>
+            )}
+
+            {passSuccess && (
+              <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl flex items-center gap-1.5 font-bold">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{passSuccess}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleChangePasswordSubmit} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Mật khẩu hiện tại:</label>
+                <input
+                  type="password"
+                  required
+                  value={passForm.oldPassword}
+                  onChange={(e) => setPassForm({ ...passForm, oldPassword: e.target.value })}
+                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Mật khẩu mới (ít nhất 6 ký tự):</label>
+                <input
+                  type="password"
+                  required
+                  value={passForm.newPassword}
+                  onChange={(e) => setPassForm({ ...passForm, newPassword: e.target.value })}
+                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Xác nhận mật khẩu mới:</label>
+                <input
+                  type="password"
+                  required
+                  value={passForm.confirmPassword}
+                  onChange={(e) => setPassForm({ ...passForm, confirmPassword: e.target.value })}
+                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium"
+                />
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPasswordModal(false)}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={passLoading}
+                  className="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl shadow-md disabled:opacity-50"
+                >
+                  {passLoading ? 'Đang lưu...' : 'Xác nhận đổi'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </header>
   );
 };
 
 export default Navbar;
+

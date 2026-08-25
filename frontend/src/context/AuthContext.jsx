@@ -15,13 +15,14 @@ export const AuthProvider = ({ children }) => {
     try {
       const response = await axiosClient.post('/auth/login', { username, password });
       if (response.success && response.data) {
-        const { accessToken, username: usr, fullName, roles } = response.data;
+        const { accessToken, refreshToken, username: usr, fullName, roles } = response.data;
         const userData = {
           username: usr,
           fullName: fullName,
           roles: roles || []
         };
         localStorage.setItem('accessToken', accessToken);
+        if (refreshToken) localStorage.setItem('refreshToken', refreshToken);
         localStorage.setItem('user', JSON.stringify(userData));
         setUser(userData);
         return { success: true, user: userData };
@@ -44,6 +45,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = () => {
     localStorage.removeItem('accessToken');
+    localStorage.removeItem('refreshToken');
     localStorage.removeItem('user');
     setUser(null);
   };

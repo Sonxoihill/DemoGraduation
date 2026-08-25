@@ -36,4 +36,7 @@ public class VitalSign {
 
     @Column
     private Integer pulse;
+
+    @Column(precision = 4, scale = 1)
+    private BigDecimal temperature;
 }

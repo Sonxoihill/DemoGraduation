@@ -15,6 +15,18 @@ public interface MedicalRecordRepository extends JpaRepository<MedicalRecord, Lo
 
     Optional<MedicalRecord> findByAppointmentId(Long appointmentId);
 
+    @Query("SELECT mr FROM MedicalRecord mr " +
+            "JOIN mr.appointment a " +
+            "WHERE a.patientProfile.id = :patientProfileId " +
+            "ORDER BY mr.createdAt DESC")
+    List<MedicalRecord> findByPatientProfileId(@Param("patientProfileId") Long patientProfileId);
+
+    @Query("SELECT mr FROM MedicalRecord mr " +
+            "JOIN mr.appointment a " +
+            "WHERE a.patientProfile.user.id = :userId " +
+            "ORDER BY mr.createdAt DESC")
+    List<MedicalRecord> findByPatientUserId(@Param("userId") Long userId);
+
     @Query("SELECT mr.icd10Disease.code, mr.icd10Disease.nameVi, COUNT(mr) as cnt " +
             "FROM MedicalRecord mr " +
             "WHERE mr.appointment.slot.date BETWEEN :startDate AND :endDate " +
@@ -23,4 +35,15 @@ public interface MedicalRecordRepository extends JpaRepository<MedicalRecord, Lo
             "ORDER BY cnt DESC")
     List<Object[]> topIcd10Diagnoses(@Param("startDate") LocalDate startDate,
                                       @Param("endDate") LocalDate endDate);
+
+    @Query("SELECT DISTINCT mr FROM MedicalRecord mr " +
+            "JOIN FETCH mr.appointment a " +
+            "JOIN FETCH a.patientProfile pp " +
+            "JOIN FETCH a.slot s " +
+            "JOIN FETCH s.doctor d " +
+            "JOIN FETCH d.user u " +
+            "JOIN mr.prescriptionItems pi " +
+            "WHERE a.status = 'COMPLETED' AND pi.dispensed = false " +
+            "ORDER BY mr.createdAt ASC")
+    List<MedicalRecord> findPendingPrescriptions();
 }
