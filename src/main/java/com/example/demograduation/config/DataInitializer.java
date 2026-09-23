@@ -27,6 +27,7 @@ public class DataInitializer implements CommandLineRunner {
     private final Icd10DiseaseRepository icd10DiseaseRepository;
     private final MedicationRepository medicationRepository;
     private final PaymentConfigRepository paymentConfigRepository;
+    private final LabServiceRepository labServiceRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Override
@@ -38,6 +39,7 @@ public class DataInitializer implements CommandLineRunner {
         initIcd10Diseases();
         initMedications();
         initPaymentConfig();
+        initLabServices();
     }
 
     private void initPaymentConfig() {
@@ -247,5 +249,39 @@ public class DataInitializer implements CommandLineRunner {
                     .build());
         }
         log.info("Đã khởi tạo {} loại thuốc trong kho", meds.length);
+    }
+
+    private void initLabServices() {
+        if (labServiceRepository.count() > 0) return;
+
+        Object[][] services = {
+                {"Xét nghiệm công thức máu (CBC)", "XET_NGHIEM", "Đếm tế bào máu toàn bộ", "150000", 30},
+                {"Xét nghiệm đường huyết", "XET_NGHIEM", "Đo nồng độ glucose trong máu", "80000", 20},
+                {"Xét nghiệm chức năng gan (ALT, AST)", "XET_NGHIEM", "Đánh giá chức năng gan", "200000", 45},
+                {"Xét nghiệm chức năng thận (Creatinin, Ure)", "XET_NGHIEM", "Đánh giá chức năng thận", "180000", 45},
+                {"Xét nghiệm mỡ máu (Cholesterol, Triglyceride)", "XET_NGHIEM", "Bộ xét nghiệm lipid máu", "250000", 60},
+                {"Xét nghiệm nước tiểu tổng quát", "XET_NGHIEM", "Phân tích nước tiểu 10 thông số", "100000", 20},
+                {"Xét nghiệm HbA1c", "XET_NGHIEM", "Đánh giá đường huyết trung bình 3 tháng", "200000", 60},
+                {"Siêu âm ổ bụng tổng quát", "SIEU_AM", "Siêu âm gan, mật, tụy, lách, thận", "300000", 30},
+                {"Siêu âm tuyến giáp", "SIEU_AM", "Đánh giá hình thái tuyến giáp", "250000", 20},
+                {"Siêu âm tim", "SIEU_AM", "Đánh giá chức năng và cấu trúc tim", "400000", 30},
+                {"X-quang ngực thẳng", "X_QUANG", "Chụp phổi tầm soát", "200000", 15},
+                {"X-quang cột sống", "X_QUANG", "Chụp cột sống thắt lưng", "250000", 15},
+                {"Điện tâm đồ (ECG)", "DIEN_TIM", "Ghi điện tim 12 chuyển đạo", "150000", 15},
+                {"Nội soi dạ dày", "NOI_SOI", "Nội soi thực quản - dạ dày - tá tràng", "800000", 30},
+                {"Nội soi đại tràng", "NOI_SOI", "Nội soi toàn bộ đại tràng", "1200000", 45},
+        };
+
+        for (Object[] svc : services) {
+            labServiceRepository.save(LabService.builder()
+                    .name((String) svc[0])
+                    .category((String) svc[1])
+                    .description((String) svc[2])
+                    .price(new java.math.BigDecimal((String) svc[3]))
+                    .turnAroundMinutes((Integer) svc[4])
+                    .isActive(true)
+                    .build());
+        }
+        log.info("Đã khởi tạo {} dịch vụ cận lâm sàng", services.length);
     }
 }

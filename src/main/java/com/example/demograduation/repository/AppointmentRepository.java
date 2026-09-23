@@ -23,7 +23,17 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     List<Appointment> findByStatusAndBookingTimeBefore(AppointmentStatus status, LocalDateTime cutoffTime);
 
-    List<Appointment> findBySlotDoctorIdAndStatusOrderByQueueNumberAsc(Long doctorId, AppointmentStatus status);
+    @Query("SELECT a FROM Appointment a " +
+            "JOIN FETCH a.slot s " +
+            "JOIN FETCH s.doctor d " +
+            "JOIN FETCH d.user u " +
+            "JOIN FETCH d.department dept " +
+            "JOIN FETCH a.patientProfile p " +
+            "WHERE d.id = :doctorId AND a.status = :status AND s.date = :today " +
+            "ORDER BY a.queueNumber ASC")
+    List<Appointment> findQueueByDoctorAndStatus(@Param("doctorId") Long doctorId,
+                                                  @Param("status") AppointmentStatus status,
+                                                  @Param("today") LocalDate today);
 
     @Query("SELECT COUNT(a) FROM Appointment a WHERE a.slot.doctor.id = :doctorId " +
             "AND a.slot.date = :today " +

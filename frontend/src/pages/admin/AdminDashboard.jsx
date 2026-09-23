@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import axiosClient from '../../api/axiosClient';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
@@ -13,7 +13,9 @@ import {
   AlertTriangle,
   X,
   Sparkles,
-  Radio
+  Radio,
+  PackageOpen,
+  FlaskConical
 } from 'lucide-react';
 
 import DoctorShiftsTab from './components/DoctorShiftsTab';
@@ -23,6 +25,8 @@ import UserManagementTab from './components/UserManagementTab';
 import DepartmentManagementTab from './components/DepartmentManagementTab';
 import MedicationManagementTab from './components/MedicationManagementTab';
 import ScheduleGeneratorTab from './components/ScheduleGeneratorTab';
+import StockImportTab from './components/StockImportTab';
+import LabServiceManagementTab from './components/LabServiceManagementTab';
 
 const AdminDashboard = () => {
   const [activeTab, setActiveTab] = useState('doctor-shifts');
@@ -90,6 +94,8 @@ const AdminDashboard = () => {
     { key: 'users', label: 'Quản Lý Nhân Sự', icon: Users },
     { key: 'departments', label: 'Chuyên Khoa', icon: Building2 },
     { key: 'medications', label: 'Kho Thuốc', icon: Pill },
+    { key: 'stock-import', label: 'Nhập Kho & Tồn Kho', icon: PackageOpen },
+    { key: 'lab-services', label: 'Dịch Vụ CLS', icon: FlaskConical },
   ];
 
   const removeAlert = (id) => {
@@ -195,6 +201,12 @@ const AdminDashboard = () => {
         )}
         {activeTab === 'medications' && (
           <MedicationManagementTab />
+        )}
+        {activeTab === 'stock-import' && (
+          <StockImportTab />
+        )}
+        {activeTab === 'lab-services' && (
+          <LabServiceManagementTab />
         )}
       </div>
     </div>

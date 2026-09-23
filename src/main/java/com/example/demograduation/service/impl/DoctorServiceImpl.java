@@ -14,6 +14,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,8 +34,8 @@ public class DoctorServiceImpl implements DoctorService {
     @Override
     @Transactional(readOnly = true)
     public List<Appointment> getQueue(Long doctorId) {
-        return appointmentRepository.findBySlotDoctorIdAndStatusOrderByQueueNumberAsc(
-                doctorId, AppointmentStatus.CHECKED_IN
+        return appointmentRepository.findQueueByDoctorAndStatus(
+                doctorId, AppointmentStatus.CHECKED_IN, LocalDate.now()
         );
     }
 
@@ -127,8 +128,8 @@ public class DoctorServiceImpl implements DoctorService {
                 .orElseThrow(() -> new ResourceNotFoundException("Bác sĩ", "userId", doctorUserId));
 
         List<Appointment> queue = appointmentRepository
-                .findBySlotDoctorIdAndStatusOrderByQueueNumberAsc(
-                        doctor.getId(), AppointmentStatus.CHECKED_IN);
+                .findQueueByDoctorAndStatus(
+                        doctor.getId(), AppointmentStatus.CHECKED_IN, LocalDate.now());
 
         if (queue.isEmpty()) {
             throw new BadRequestException("Hàng đợi hiện không có bệnh nhân nào");

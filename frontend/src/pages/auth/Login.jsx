@@ -37,9 +37,31 @@ const Login = () => {
     }
   };
 
-  const handleQuickLogin = (usr, pwd) => {
+  const handleQuickLogin = async (usr, pwd) => {
     setUsername(usr);
     setPassword(pwd);
+    setError('');
+    try {
+      const res = await login(usr, pwd);
+      if (res && res.success && res.user) {
+        const roles = res.user.roles || [];
+        const roleNames = roles.map(r => typeof r === 'string' ? r : r.name);
+
+        if (roleNames.includes('ROLE_ADMIN')) {
+          navigate('/admin');
+        } else if (roleNames.includes('ROLE_DOCTOR')) {
+          navigate('/doctor');
+        } else if (roleNames.includes('ROLE_RECEPTIONIST')) {
+          navigate('/reception');
+        } else if (roleNames.includes('ROLE_PHARMACIST')) {
+          navigate('/pharmacy');
+        } else {
+          navigate('/');
+        }
+      }
+    } catch (err) {
+      setError(err.message || 'Đăng nhập không thành công, vui lòng kiểm tra lại');
+    }
   };
 
   return (

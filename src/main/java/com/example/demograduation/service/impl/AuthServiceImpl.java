@@ -15,8 +15,10 @@ import com.example.demograduation.service.AuthService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,6 +55,7 @@ public class AuthServiceImpl implements AuthService {
                 .password(passwordEncoder.encode(request.getPassword()))
                 .email(request.getEmail())
                 .fullName(request.getFullName())
+                .status(com.example.demograduation.enums.UserStatus.ACTIVE)
                 .roles(Collections.singleton(patientRole))
                 .build();
 
@@ -98,8 +101,12 @@ public class AuthServiceImpl implements AuthService {
                             .map(role -> role.getName().name())
                             .collect(Collectors.toList())
             );
+        } catch (DisabledException e) {
+            throw new BadRequestException("Tài khoản của bạn đã bị vô hiệu hóa");
         } catch (BadCredentialsException e) {
             throw new BadCredentialsException("Tên đăng nhập hoặc mật khẩu không đúng");
+        } catch (AuthenticationException e) {
+            throw new BadCredentialsException("Đăng nhập thất bại: " + e.getMessage());
         }
     }
 

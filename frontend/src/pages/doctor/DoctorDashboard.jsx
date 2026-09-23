@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import axiosClient from '../../api/axiosClient';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
@@ -23,8 +23,24 @@ import {
   ClipboardList,
   History,
   Radio,
-  RefreshCw
+  RefreshCw,
+  FlaskConical,
+  Microscope,
+  Send,
+  X,
+  Download,
+  FileDown,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
+
+const LAB_CATEGORY_LABEL = {
+  XET_NGHIEM: '🧪 Xét nghiệm',
+  SIEU_AM: '📡 Siêu âm',
+  X_QUANG: '☢️ X-quang',
+  DIEN_TIM: '💓 Điện tim',
+  NOI_SOI: '🔬 Nội soi',
+};
 
 const DoctorDashboard = () => {
   const [queue, setQueue] = useState([]);
@@ -45,7 +61,6 @@ const DoctorDashboard = () => {
   // Medication E-Prescription state
   const [medications, setMedications] = useState([]);
   const [prescriptionItems, setPrescriptionItems] = useState([]);
-  const [medSearchTerm, setMedSearchTerm] = useState('');
   const [selectedMed, setSelectedMed] = useState(null);
   const [medQuantity, setMedQuantity] = useState(1);
   const [medInstruction, setMedInstruction] = useState('Uống 1 viên sau ăn sáng, 1 viên sau ăn tối');
@@ -59,6 +74,19 @@ const DoctorDashboard = () => {
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
 
+  // ── Lab Order (CLS) state ──
+  const [labServices, setLabServices] = useState([]);
+  const [selectedLabItems, setSelectedLabItems] = useState([]);   // [{labService, note}]
+  const [labClinicalNote, setLabClinicalNote] = useState('');
+  const [existingLabOrders, setExistingLabOrders] = useState([]);
+  const [loadingLabOrders, setLoadingLabOrders] = useState(false);
+  const [savingLabOrder, setSavingLabOrder] = useState(false);
+  const [labOrderSuccess, setLabOrderSuccess] = useState('');
+  const [showLabSection, setShowLabSection] = useState(true);
+
+  // Saved medical record (for PDF export)
+  const [savedRecord, setSavedRecord] = useState(null);
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -66,8 +94,8 @@ const DoctorDashboard = () => {
   useEffect(() => {
     fetchQueue();
     fetchMedications();
+    fetchLabServices();
 
-    // Setup STOMP WebSocket for real-time queue updates
     let client = null;
     try {
       const socket = new SockJS('http://localhost:8080/ws');
@@ -76,38 +104,24 @@ const DoctorDashboard = () => {
         reconnectDelay: 5000,
         onConnect: () => {
           setWsConnected(true);
-          // Subscribe to general queue topic pattern
-          client.subscribe('/topic/queue/1', () => {
-            fetchQueue();
-          });
-          client.subscribe('/topic/queue/2', () => {
-            fetchQueue();
-          });
-          client.subscribe('/topic/queue/3', () => {
-            fetchQueue();
-          });
+          client.subscribe('/topic/queue/1', () => fetchQueue());
+          client.subscribe('/topic/queue/2', () => fetchQueue());
+          client.subscribe('/topic/queue/3', () => fetchQueue());
         },
-        onDisconnect: () => {
-          setWsConnected(false);
-        }
+        onDisconnect: () => setWsConnected(false),
       });
       client.activate();
     } catch (e) {
       console.warn('Không thể kết nối WebSocket Bác sĩ:', e);
     }
-
-    return () => {
-      if (client) client.deactivate();
-    };
+    return () => { if (client) client.deactivate(); };
   }, []);
 
   const fetchQueue = async () => {
     setLoadingQueue(true);
     try {
       const res = await axiosClient.get('/doctor/queue');
-      if (res.success) {
-        setQueue(res.data || []);
-      }
+      if (res.success) setQueue(res.data || []);
     } catch (err) {
       console.error(err);
     } finally {
@@ -118,23 +132,23 @@ const DoctorDashboard = () => {
   const fetchMedications = async () => {
     try {
       const res = await axiosClient.get('/medications');
-      if (res.success) {
-        setMedications(res.data || []);
-      }
-    } catch (err) {
-      console.error(err);
-    }
+      if (res.success) setMedications(res.data || []);
+    } catch (err) { console.error(err); }
+  };
+
+  const fetchLabServices = async () => {
+    try {
+      const res = await axiosClient.get('/lab-services');
+      if (res.success) setLabServices(res.data || []);
+    } catch (err) { console.error(err); }
   };
 
   const fetchVitalSigns = async (appointmentId) => {
     setLoadingVitals(true);
     try {
       const res = await axiosClient.get(`/doctor/vital-signs/${appointmentId}`);
-      if (res.success) {
-        setVitalSigns(res.data);
-      }
-    } catch (err) {
-      console.log('Chưa có chỉ số sinh tồn cho bệnh nhân này');
+      if (res.success) setVitalSigns(res.data);
+    } catch {
       setVitalSigns(null);
     } finally {
       setLoadingVitals(false);
@@ -145,14 +159,23 @@ const DoctorDashboard = () => {
     setLoadingHistory(true);
     try {
       const res = await axiosClient.get(`/doctor/patient-history/${patientProfileId}`);
-      if (res.success) {
-        setMedicalHistory(res.data || []);
-      }
-    } catch (err) {
-      console.log('Không tìm thấy lịch sử khám bệnh');
+      if (res.success) setMedicalHistory(res.data || []);
+    } catch {
       setMedicalHistory([]);
     } finally {
       setLoadingHistory(false);
+    }
+  };
+
+  const fetchExistingLabOrders = async (appointmentId) => {
+    setLoadingLabOrders(true);
+    try {
+      const res = await axiosClient.get(`/doctor/lab-orders/appointment/${appointmentId}`);
+      if (res.success) setExistingLabOrders(res.data || []);
+    } catch {
+      setExistingLabOrders([]);
+    } finally {
+      setLoadingLabOrders(false);
     }
   };
 
@@ -172,76 +195,94 @@ const DoctorDashboard = () => {
 
   const handleStartExam = async (appt) => {
     setError('');
+    setSavedRecord(null);
+    setLabOrderSuccess('');
     try {
       const res = await axiosClient.post(`/doctor/examination/start?appointmentId=${appt.id}`);
       if (res.success && res.data) {
         setCurrentAppt(res.data);
         setQueue(queue.filter((q) => q.id !== appt.id));
-        // Fetch vital signs and medical history
+        setSelectedLabItems([]);
+        setLabClinicalNote('');
+        setExistingLabOrders([]);
         fetchVitalSigns(res.data.id);
-        if (res.data.patientProfile?.id) {
-          fetchMedicalHistory(res.data.patientProfile.id);
-        }
+        fetchExistingLabOrders(res.data.id);
+        if (res.data.patientProfile?.id) fetchMedicalHistory(res.data.patientProfile.id);
       }
     } catch (err) {
       setError(err.message || 'Không thể bắt đầu khám');
     }
   };
 
-  // Search ICD-10 API
+  // ── ICD-10 Search ──
   const handleIcdSearch = async (val) => {
     setIcdSearchTerm(val);
-    if (val.length < 1) {
-      setIcdResults([]);
-      setShowIcdDropdown(false);
-      return;
-    }
+    if (val.length < 1) { setIcdResults([]); setShowIcdDropdown(false); return; }
     try {
       const res = await axiosClient.get(`/icd10/search?keyword=${encodeURIComponent(val)}`);
-      if (res.success) {
-        setIcdResults(res.data || []);
-        setShowIcdDropdown(true);
-      }
-    } catch (err) {
-      console.error(err);
-    }
+      if (res.success) { setIcdResults(res.data || []); setShowIcdDropdown(true); }
+    } catch (err) { console.error(err); }
   };
 
-  // Select ICD-10
   const handleSelectIcd = (icd) => {
     setSelectedIcd(icd);
     setIcdSearchTerm(`${icd.code} - ${icd.nameVi}`);
     setShowIcdDropdown(false);
   };
 
-  // Add Item to E-Prescription
+  // ── Lab Order (CLS) ──
+  const handleAddLabItem = (service) => {
+    if (selectedLabItems.find(i => i.labService.id === service.id)) return;
+    setSelectedLabItems([...selectedLabItems, { labService: service, note: '' }]);
+  };
+
+  const handleRemoveLabItem = (serviceId) => {
+    setSelectedLabItems(selectedLabItems.filter(i => i.labService.id !== serviceId));
+  };
+
+  const handleSubmitLabOrder = async () => {
+    if (!currentAppt) return;
+    if (selectedLabItems.length === 0) {
+      alert('Vui lòng chọn ít nhất một dịch vụ cận lâm sàng!');
+      return;
+    }
+    setSavingLabOrder(true);
+    setLabOrderSuccess('');
+    try {
+      const res = await axiosClient.post('/doctor/lab-orders', {
+        appointmentId: currentAppt.id,
+        clinicalNote: labClinicalNote,
+        labServiceIds: selectedLabItems.map(i => i.labService.id),
+      });
+      if (res.success) {
+        setLabOrderSuccess(`Đã chỉ định ${selectedLabItems.length} dịch vụ CLS thành công!`);
+        setSelectedLabItems([]);
+        setLabClinicalNote('');
+        fetchExistingLabOrders(currentAppt.id);
+      }
+    } catch (err) {
+      alert(err.message || 'Lỗi khi chỉ định CLS');
+    } finally {
+      setSavingLabOrder(false);
+    }
+  };
+
+  // ── E-Prescription ──
   const handleAddPrescriptionItem = () => {
-    if (!selectedMed) {
-      alert('Vui lòng chọn thuốc!');
-      return;
-    }
-    if (medQuantity <= 0) {
-      alert('Số lượng thuốc phải lớn hơn 0!');
-      return;
-    }
+    if (!selectedMed) { alert('Vui lòng chọn thuốc!'); return; }
+    if (medQuantity <= 0) { alert('Số lượng phải lớn hơn 0!'); return; }
     if (selectedMed.stockQuantity < medQuantity) {
       alert(`Thuốc '${selectedMed.name}' không đủ tồn kho. Hiện có: ${selectedMed.stockQuantity}`);
       return;
     }
-
-    setPrescriptionItems([
-      ...prescriptionItems,
-      {
-        medicationId: selectedMed.id,
-        medicationName: selectedMed.name,
-        unit: selectedMed.unit,
-        quantity: parseInt(medQuantity, 10),
-        instruction: medInstruction
-      }
-    ]);
-
+    setPrescriptionItems([...prescriptionItems, {
+      medicationId: selectedMed.id,
+      medicationName: selectedMed.name,
+      unit: selectedMed.unit,
+      quantity: parseInt(medQuantity, 10),
+      instruction: medInstruction,
+    }]);
     setSelectedMed(null);
-    setMedSearchTerm('');
     setMedQuantity(1);
   };
 
@@ -249,32 +290,29 @@ const DoctorDashboard = () => {
     setPrescriptionItems(prescriptionItems.filter((_, i) => i !== idx));
   };
 
+  // ── Save Examination ──
   const handleSaveExamination = async (e) => {
     e.preventDefault();
     if (!currentAppt) return;
-    if (!selectedIcd) {
-      setError('Vui lòng chọn Mã chẩn đoán ICD-10 chuẩn!');
-      return;
-    }
+    if (!selectedIcd) { setError('Vui lòng chọn Mã chẩn đoán ICD-10 chuẩn!'); return; }
 
     setSaving(true);
     setError('');
-
     try {
       const payload = {
         appointmentId: currentAppt.id,
         icd10Code: selectedIcd.code,
-        clinicalNotes: clinicalNotes,
+        clinicalNotes,
         diagnosisConclusion: diagnosisConclusion || selectedIcd.nameVi,
         prescriptionItems: prescriptionItems.map((item) => ({
           medicationId: item.medicationId,
           quantity: item.quantity,
-          instruction: item.instruction
-        }))
+          instruction: item.instruction,
+        })),
       };
-
       const res = await axiosClient.post('/doctor/prescription/save', payload);
       if (res.success) {
+        setSavedRecord(res.data);
         setSuccessMsg('Đã hoàn tất khám và lưu đơn thuốc điện tử thành công!');
         setCurrentAppt(null);
         setSelectedIcd(null);
@@ -285,8 +323,10 @@ const DoctorDashboard = () => {
         setVitalSigns(null);
         setMedicalHistory([]);
         setShowHistory(false);
+        setExistingLabOrders([]);
+        setLabOrderSuccess('');
         fetchQueue();
-        fetchMedications(); // Refresh stock quantities
+        fetchMedications();
       }
     } catch (err) {
       setError(err.message || 'Lưu bệnh án thất bại');
@@ -294,6 +334,18 @@ const DoctorDashboard = () => {
       setSaving(false);
     }
   };
+
+  const handleExportPdf = (type, id) => {
+    window.open(`/api/v1/export/${type}/${id}`, '_blank');
+  };
+
+  // ── Group lab services by category ──
+  const groupedLabServices = labServices.reduce((acc, svc) => {
+    const cat = svc.category || 'KHAC';
+    if (!acc[cat]) acc[cat] = [];
+    acc[cat].push(svc);
+    return acc;
+  }, {});
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
@@ -313,10 +365,9 @@ const DoctorDashboard = () => {
             Phòng Khám Bác Sĩ & Bệnh Án Điện Tử
           </h1>
           <p className="text-xs text-blue-100 mt-1">
-            Quản lý hàng đợi thời gian thực, chẩn đoán mã chuẩn WHO ICD-10 và kê đơn thuốc điện tử
+            Hàng đợi thời gian thực · Chỉ định CLS · Chẩn đoán ICD-10 · Kê đơn thuốc điện tử
           </p>
         </div>
-
         <button
           onClick={handleCallNext}
           className="px-6 py-3 bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs rounded-lg shadow-sm flex items-center gap-2 transition transform active:scale-95 shrink-0"
@@ -334,33 +385,46 @@ const DoctorDashboard = () => {
       )}
 
       {successMsg && (
-        <div className="p-4 bg-green-50 border border-green-200 text-green-800 text-xs rounded-lg flex items-center gap-2 font-bold">
-          <CheckCircle2 className="w-5 h-5 text-green-600 shrink-0" />
-          <span>{successMsg}</span>
+        <div className="p-4 bg-green-50 border border-green-200 text-green-800 text-xs rounded-lg space-y-2">
+          <div className="flex items-center gap-2 font-bold">
+            <CheckCircle2 className="w-5 h-5 text-green-600 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+          {savedRecord && (
+            <div className="flex gap-2 pl-7">
+              <button
+                onClick={() => handleExportPdf('prescription', savedRecord.id)}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold rounded-lg transition"
+              >
+                <FileDown className="w-3.5 h-3.5" /> In Đơn Thuốc PDF
+              </button>
+              <button
+                onClick={() => handleExportPdf('medical-record', savedRecord.id)}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold rounded-lg transition"
+              >
+                <Download className="w-3.5 h-3.5" /> Xuất Phiếu Khám PDF
+              </button>
+            </div>
+          )}
         </div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Left Column: Queue List (1 Col) */}
+        {/* Left: Queue */}
         <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-md space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-gray-100">
             <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">
               <Users className="w-5 h-5 text-blue-600" />
               Hàng Đợi Chờ Khám ({queue.length})
             </h2>
-            <button
-              onClick={fetchQueue}
-              className="text-xs text-blue-600 hover:underline font-bold"
-            >
-              Làm mới
+            <button onClick={fetchQueue} className="text-xs text-blue-600 hover:underline font-bold flex items-center gap-1">
+              <RefreshCw className="w-3 h-3" /> Làm mới
             </button>
           </div>
 
           {loadingQueue ? (
             <div className="space-y-3">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="h-16 bg-gray-100 rounded-lg animate-pulse" />
-              ))}
+              {[1, 2, 3].map((i) => <div key={i} className="h-16 bg-gray-100 rounded-lg animate-pulse" />)}
             </div>
           ) : queue.length === 0 ? (
             <div className="text-center py-10 text-gray-400 text-xs">
@@ -378,15 +442,12 @@ const DoctorDashboard = () => {
                       <span className="font-mono font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-md border border-red-200 text-xs">
                         #{appt.queueNumber}
                       </span>
-                      <span className="font-bold text-gray-800 text-xs">
-                        {appt.patientProfile?.fullName}
-                      </span>
+                      <span className="font-bold text-gray-800 text-xs">{appt.patientProfile?.fullName}</span>
                     </div>
                     <span className="block text-[11px] text-gray-500">
-                      Mã LH: {appt.appointmentCode} • {appt.patientProfile?.gender === 'NAM' ? 'Nam' : 'Nữ'}
+                      {appt.appointmentCode} • {appt.patientProfile?.gender === 'NAM' ? 'Nam' : 'Nữ'}
                     </span>
                   </div>
-
                   <button
                     onClick={() => handleStartExam(appt)}
                     className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition"
@@ -399,11 +460,11 @@ const DoctorDashboard = () => {
           )}
         </div>
 
-        {/* Right 2 Columns: Medical Record & E-Prescription Form */}
+        {/* Right: Examination Form */}
         <div className="lg:col-span-2 space-y-6">
           {currentAppt ? (
             <form onSubmit={handleSaveExamination} className="bg-white p-6 rounded-xl border-2 border-blue-600 shadow-xl space-y-6">
-              {/* Header Info */}
+              {/* Header */}
               <div className="flex items-start justify-between pb-4 border-b border-gray-100">
                 <div>
                   <span className="text-[10px] uppercase font-bold text-blue-600">Đang Khám Cho Bệnh Nhân</span>
@@ -427,47 +488,30 @@ const DoctorDashboard = () => {
                 </div>
               </div>
 
-              {/* Vital Signs Display Card */}
+              {/* Vital Signs */}
               <div className="p-4 bg-rose-50 rounded-lg border border-rose-200 space-y-3">
                 <h3 className="text-xs font-bold text-rose-800 uppercase tracking-wider flex items-center gap-1.5">
                   <Activity className="w-4 h-4 text-rose-500" />
                   Chỉ Số Sinh Tồn (Vital Signs) — Do Tiếp Tân Nhập
                 </h3>
-
                 {loadingVitals ? (
                   <div className="h-12 bg-rose-100 rounded-xl animate-pulse" />
                 ) : vitalSigns ? (
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-                    <div className="bg-white p-3 rounded-xl border border-rose-100 text-center">
-                      <Ruler className="w-4 h-4 text-blue-500 mx-auto mb-1" />
-                      <span className="block text-gray-400 text-[10px]">Chiều cao</span>
-                      <span className="block text-lg font-bold text-gray-800">{vitalSigns.height || '—'}</span>
-                      <span className="text-[10px] text-gray-400">cm</span>
-                    </div>
-                    <div className="bg-white p-3 rounded-xl border border-rose-100 text-center">
-                      <Scale className="w-4 h-4 text-green-500 mx-auto mb-1" />
-                      <span className="block text-gray-400 text-[10px]">Cân nặng</span>
-                      <span className="block text-lg font-bold text-gray-800">{vitalSigns.weight || '—'}</span>
-                      <span className="text-[10px] text-gray-400">kg</span>
-                    </div>
-                    <div className="bg-white p-3 rounded-xl border border-rose-100 text-center">
-                      <Activity className="w-4 h-4 text-purple-500 mx-auto mb-1" />
-                      <span className="block text-gray-400 text-[10px]">Huyết áp</span>
-                      <span className="block text-lg font-bold text-gray-800">{vitalSigns.bloodPressure || '—'}</span>
-                      <span className="text-[10px] text-gray-400">mmHg</span>
-                    </div>
-                    <div className="bg-white p-3 rounded-xl border border-rose-100 text-center">
-                      <Heart className="w-4 h-4 text-rose-500 mx-auto mb-1" />
-                      <span className="block text-gray-400 text-[10px]">Nhịp tim</span>
-                      <span className="block text-lg font-bold text-gray-800">{vitalSigns.pulse || '—'}</span>
-                      <span className="text-[10px] text-gray-400">lần/phút</span>
-                    </div>
-                    <div className="bg-white p-3 rounded-xl border border-rose-100 text-center">
-                      <Thermometer className="w-4 h-4 text-orange-500 mx-auto mb-1" />
-                      <span className="block text-gray-400 text-[10px]">Nhiệt độ</span>
-                      <span className="block text-lg font-bold text-gray-800">{vitalSigns.temperature || '—'}</span>
-                      <span className="text-[10px] text-gray-400">°C</span>
-                    </div>
+                    {[
+                      { icon: Ruler, label: 'Chiều cao', value: vitalSigns.height, unit: 'cm', color: 'text-blue-500' },
+                      { icon: Scale, label: 'Cân nặng', value: vitalSigns.weight, unit: 'kg', color: 'text-green-500' },
+                      { icon: Activity, label: 'Huyết áp', value: vitalSigns.bloodPressure, unit: 'mmHg', color: 'text-purple-500' },
+                      { icon: Heart, label: 'Nhịp tim', value: vitalSigns.pulse, unit: 'lần/phút', color: 'text-rose-500' },
+                      { icon: Thermometer, label: 'Nhiệt độ', value: vitalSigns.temperature, unit: '°C', color: 'text-orange-500' },
+                    ].map(({ icon: Icon, label, value, unit, color }) => (
+                      <div key={label} className="bg-white p-3 rounded-xl border border-rose-100 text-center">
+                        <Icon className={`w-4 h-4 ${color} mx-auto mb-1`} />
+                        <span className="block text-gray-400 text-[10px]">{label}</span>
+                        <span className="block text-lg font-bold text-gray-800">{value || '—'}</span>
+                        <span className="text-[10px] text-gray-400">{unit}</span>
+                      </div>
+                    ))}
                   </div>
                 ) : (
                   <div className="text-xs text-rose-600 italic p-2 bg-white rounded-xl border border-rose-100">
@@ -476,14 +520,12 @@ const DoctorDashboard = () => {
                 )}
               </div>
 
-              {/* Medical History Panel (Collapsible) */}
+              {/* Medical History */}
               {showHistory && (
                 <div className="p-4 bg-amber-50 rounded-lg border border-amber-200 space-y-3">
                   <h3 className="text-xs font-bold text-amber-800 uppercase tracking-wider flex items-center gap-1.5">
-                    <ClipboardList className="w-4 h-4 text-amber-600" />
-                    Lịch Sử Y Tế & Bệnh Án Cũ
+                    <ClipboardList className="w-4 h-4 text-amber-600" /> Lịch Sử Y Tế & Bệnh Án Cũ
                   </h3>
-
                   {loadingHistory ? (
                     <div className="h-16 bg-amber-100 rounded-xl animate-pulse" />
                   ) : medicalHistory.length === 0 ? (
@@ -498,9 +540,7 @@ const DoctorDashboard = () => {
                             <span className="font-bold text-gray-800">
                               {record.icd10Disease?.code} — {record.icd10Disease?.nameVi}
                             </span>
-                            <span className="text-[10px] text-gray-400 font-mono">
-                              {record.createdAt?.substring(0, 10)}
-                            </span>
+                            <span className="text-[10px] text-gray-400 font-mono">{record.createdAt?.substring(0, 10)}</span>
                           </div>
                           {record.diagnosisConclusion && (
                             <p className="text-gray-600 italic">Kết luận: {record.diagnosisConclusion}</p>
@@ -521,7 +561,7 @@ const DoctorDashboard = () => {
                 </div>
               )}
 
-              {/* Autocomplete ICD-10 Search */}
+              {/* ICD-10 */}
               <div className="space-y-2 relative">
                 <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
                   1. Chẩn đoán mã bệnh ICD-10 (Bắt buộc chuẩn WHO):
@@ -537,8 +577,6 @@ const DoctorDashboard = () => {
                     className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
-
-                {/* Dropdown list */}
                 {showIcdDropdown && icdResults.length > 0 && (
                   <div className="absolute z-20 top-full left-0 right-0 mt-1 bg-white rounded-lg shadow-lg border border-gray-200 max-h-48 overflow-y-auto custom-scrollbar">
                     {icdResults.map((icd) => (
@@ -579,14 +617,151 @@ const DoctorDashboard = () => {
                 </div>
               </div>
 
-              {/* E-Prescription Form Section */}
+              {/* ── CLS SECTION ── */}
+              <div className="pt-4 border-t border-gray-100 space-y-4">
+                <button
+                  type="button"
+                  onClick={() => setShowLabSection(!showLabSection)}
+                  className="w-full flex items-center justify-between p-3 bg-teal-50 hover:bg-teal-100 rounded-xl border border-teal-200 transition"
+                >
+                  <span className="text-xs font-bold text-teal-800 uppercase tracking-wider flex items-center gap-2">
+                    <FlaskConical className="w-4 h-4 text-teal-600" />
+                    2. Chỉ Định Cận Lâm Sàng (CLS)
+                    {existingLabOrders.length > 0 && (
+                      <span className="px-2 py-0.5 bg-teal-600 text-white rounded-full text-[10px]">
+                        {existingLabOrders.length} phiếu đã chỉ định
+                      </span>
+                    )}
+                  </span>
+                  {showLabSection ? <ChevronUp className="w-4 h-4 text-teal-600" /> : <ChevronDown className="w-4 h-4 text-teal-600" />}
+                </button>
+
+                {showLabSection && (
+                  <div className="space-y-4">
+                    {/* Existing lab orders */}
+                    {loadingLabOrders ? (
+                      <div className="h-10 bg-teal-50 rounded-xl animate-pulse" />
+                    ) : existingLabOrders.length > 0 && (
+                      <div className="p-3 bg-teal-50 rounded-xl border border-teal-200 space-y-2">
+                        <p className="text-[11px] font-bold text-teal-700 uppercase">Phiếu CLS đã chỉ định:</p>
+                        {existingLabOrders.map((order) => (
+                          <div key={order.id} className="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-teal-100 text-xs">
+                            <span className="font-bold text-gray-800">Phiếu #{order.id}</span>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              order.status === 'PENDING_PAYMENT' ? 'bg-yellow-100 text-yellow-700' :
+                              order.status === 'PAID' ? 'bg-blue-100 text-blue-700' :
+                              order.status === 'IN_PROGRESS' ? 'bg-purple-100 text-purple-700' :
+                              order.status === 'COMPLETED' ? 'bg-green-100 text-green-700' :
+                              'bg-gray-100 text-gray-700'
+                            }`}>
+                              {order.status}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {labOrderSuccess && (
+                      <div className="p-3 bg-green-50 border border-green-200 text-green-800 text-xs rounded-xl font-bold flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4" /> {labOrderSuccess}
+                      </div>
+                    )}
+
+                    {/* Ghi chú CLS */}
+                    <div>
+                      <label className="block text-xs font-bold text-gray-700 mb-1">Lý do / Ghi chú chỉ định CLS:</label>
+                      <input
+                        type="text"
+                        value={labClinicalNote}
+                        onChange={(e) => setLabClinicalNote(e.target.value)}
+                        placeholder="Ví dụ: Nghi ngờ đái tháo đường, kiểm tra chức năng gan..."
+                        className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs"
+                      />
+                    </div>
+
+                    {/* Danh mục dịch vụ CLS */}
+                    <div className="space-y-3">
+                      {Object.entries(groupedLabServices).map(([cat, services]) => (
+                        <div key={cat} className="border border-gray-200 rounded-xl overflow-hidden">
+                          <div className="bg-gray-100 px-4 py-2 text-[11px] font-bold text-gray-700 uppercase tracking-wider">
+                            {LAB_CATEGORY_LABEL[cat] || cat}
+                          </div>
+                          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {services.map((svc) => {
+                              const isAdded = selectedLabItems.some(i => i.labService.id === svc.id);
+                              return (
+                                <button
+                                  key={svc.id}
+                                  type="button"
+                                  onClick={() => isAdded ? handleRemoveLabItem(svc.id) : handleAddLabItem(svc)}
+                                  className={`flex items-center justify-between p-2.5 rounded-lg border text-xs text-left transition ${
+                                    isAdded
+                                      ? 'bg-teal-50 border-teal-400 text-teal-800 font-bold'
+                                      : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
+                                  }`}
+                                >
+                                  <div>
+                                    <span className="block font-semibold">{svc.name}</span>
+                                    <span className="text-[10px] text-gray-400">{svc.turnAroundMinutes} phút</span>
+                                  </div>
+                                  <div className="text-right shrink-0 ml-2">
+                                    <span className="block font-bold text-blue-700">{Number(svc.price).toLocaleString('vi-VN')}đ</span>
+                                    {isAdded
+                                      ? <span className="text-[10px] text-teal-600 font-bold">✓ Đã chọn</span>
+                                      : <span className="text-[10px] text-gray-400">+ Thêm</span>}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Selected CLS basket */}
+                    {selectedLabItems.length > 0 && (
+                      <div className="p-4 bg-teal-50 rounded-xl border border-teal-300 space-y-3">
+                        <p className="text-xs font-bold text-teal-800">Phiếu CLS sẽ chỉ định ({selectedLabItems.length} dịch vụ):</p>
+                        <div className="space-y-1.5">
+                          {selectedLabItems.map(({ labService }) => (
+                            <div key={labService.id} className="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-teal-200 text-xs">
+                              <span className="font-semibold text-gray-800">{labService.name}</span>
+                              <div className="flex items-center gap-2">
+                                <span className="text-blue-700 font-bold">{Number(labService.price).toLocaleString('vi-VN')}đ</span>
+                                <button type="button" onClick={() => handleRemoveLabItem(labService.id)} className="text-red-400 hover:text-red-600">
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-teal-800">
+                            Tổng: {selectedLabItems.reduce((s, i) => s + Number(i.labService.price), 0).toLocaleString('vi-VN')}đ
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleSubmitLabOrder}
+                            disabled={savingLabOrder}
+                            className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 transition disabled:opacity-50"
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                            {savingLabOrder ? 'Đang gửi...' : 'Gửi Phiếu Chỉ Định CLS'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* E-Prescription */}
               <div className="space-y-4 pt-4 border-t border-gray-100">
                 <h3 className="text-xs font-bold text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
                   <Pill className="w-4 h-4 text-purple-600" />
-                  2. Kê Đơn Thuốc Điện Tử (E-Prescription):
+                  3. Kê Đơn Thuốc Điện Tử (E-Prescription):
                 </h3>
 
-                {/* Add Medicine input */}
                 <div className="p-4 bg-gray-50 rounded-lg space-y-3 border border-gray-200 text-xs">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <div className="sm:col-span-2">
@@ -594,8 +769,7 @@ const DoctorDashboard = () => {
                       <select
                         value={selectedMed?.id || ''}
                         onChange={(e) => {
-                          const medId = Number(e.target.value);
-                          const found = medications.find((m) => m.id === medId);
+                          const found = medications.find((m) => m.id === Number(e.target.value));
                           setSelectedMed(found || null);
                         }}
                         className="w-full p-2 bg-white border rounded-xl font-medium"
@@ -608,7 +782,6 @@ const DoctorDashboard = () => {
                         ))}
                       </select>
                     </div>
-
                     <div>
                       <label className="block font-bold text-gray-700 mb-1">Số lượng:</label>
                       <input
@@ -620,7 +793,6 @@ const DoctorDashboard = () => {
                       />
                     </div>
                   </div>
-
                   <div>
                     <label className="block font-bold text-gray-700 mb-1">Liều dùng & Cách dùng:</label>
                     <input
@@ -631,18 +803,15 @@ const DoctorDashboard = () => {
                       className="w-full p-2 bg-white border rounded-xl"
                     />
                   </div>
-
                   <button
                     type="button"
                     onClick={handleAddPrescriptionItem}
                     className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs flex items-center gap-1 transition"
                   >
-                    <Plus className="w-4 h-4" />
-                    Thêm vào đơn thuốc
+                    <Plus className="w-4 h-4" /> Thêm vào đơn thuốc
                   </button>
                 </div>
 
-                {/* Prescription Table */}
                 {prescriptionItems.length > 0 && (
                   <div className="border border-gray-200 rounded-lg overflow-hidden text-xs">
                     <table className="w-full text-left">
@@ -651,7 +820,7 @@ const DoctorDashboard = () => {
                           <th className="p-3">Tên thuốc</th>
                           <th className="p-3">Số lượng</th>
                           <th className="p-3">Hướng dẫn sử dụng</th>
-                          <th className="p-3 text-right">Thao tác</th>
+                          <th className="p-3 text-right">Xóa</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100">
@@ -677,7 +846,7 @@ const DoctorDashboard = () => {
                 )}
               </div>
 
-              {/* Submit Button */}
+              {/* Submit */}
               <div className="pt-4 border-t border-gray-100 flex justify-end gap-3">
                 <button
                   type="submit"

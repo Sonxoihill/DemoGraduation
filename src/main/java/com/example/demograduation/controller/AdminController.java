@@ -1,13 +1,11 @@
 package com.example.demograduation.controller;
 
-import com.example.demograduation.dto.request.CreateUserRequest;
-import com.example.demograduation.dto.request.GenerateSlotsRequest;
-import com.example.demograduation.dto.request.MedicationRequest;
-import com.example.demograduation.dto.request.ResetPasswordRequest;
+import com.example.demograduation.dto.request.*;
 import com.example.demograduation.dto.response.ApiResponse;
 import com.example.demograduation.entity.*;
 import com.example.demograduation.repository.AppointmentRepository;
 import com.example.demograduation.repository.DoctorRepository;
+import com.example.demograduation.repository.LabServiceRepository;
 import com.example.demograduation.service.*;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +31,8 @@ public class AdminController {
     private final PaymentConfigService paymentConfigService;
     private final AppointmentRepository appointmentRepository;
     private final DoctorRepository doctorRepository;
+    private final StockImportService stockImportService;
+    private final LabServiceRepository labServiceRepository;
 
     // ===================== SCHEDULE MANAGEMENT =====================
     @PostMapping("/schedules/generate")
@@ -338,5 +338,66 @@ public class AdminController {
             @RequestBody PaymentConfig request) {
         PaymentConfig updated = paymentConfigService.updatePaymentConfig(request);
         return ResponseEntity.ok(ApiResponse.success("Cập nhật cấu hình thanh toán thành công", updated));
+    }
+
+    // ===================== STOCK IMPORT =====================
+    @PostMapping("/stock-imports")
+    public ResponseEntity<ApiResponse<StockImport>> createStockImport(
+            @Valid @RequestBody StockImportRequest request,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal
+            org.springframework.security.core.userdetails.UserDetails userDetails) {
+        StockImport stockImport = stockImportService.createStockImport(
+                request, userDetails.getUsername());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Nhập kho thành công", stockImport));
+    }
+
+    @GetMapping("/stock-imports")
+    public ResponseEntity<ApiResponse<List<StockImport>>> getAllStockImports() {
+        List<StockImport> imports = stockImportService.getAllStockImports();
+        return ResponseEntity.ok(ApiResponse.success("Danh sách phiếu nhập kho", imports));
+    }
+
+    @GetMapping("/stock-imports/{id}")
+    public ResponseEntity<ApiResponse<StockImport>> getStockImportById(@PathVariable Long id) {
+        StockImport stockImport = stockImportService.getStockImportById(id);
+        return ResponseEntity.ok(ApiResponse.success("Chi tiết phiếu nhập kho", stockImport));
+    }
+
+    // ===================== LAB SERVICE MANAGEMENT =====================
+    @GetMapping("/lab-services")
+    public ResponseEntity<ApiResponse<List<LabService>>> getAllLabServices() {
+        List<LabService> services = labServiceRepository.findAll();
+        return ResponseEntity.ok(ApiResponse.success("Danh sách dịch vụ CLS", services));
+    }
+
+    @PostMapping("/lab-services")
+    public ResponseEntity<ApiResponse<LabService>> createLabService(
+            @RequestBody LabService labService) {
+        LabService saved = labServiceRepository.save(labService);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Thêm dịch vụ CLS thành công", saved));
+    }
+
+    @PutMapping("/lab-services/{id}")
+    public ResponseEntity<ApiResponse<LabService>> updateLabService(
+            @PathVariable Long id, @RequestBody LabService labService) {
+        LabService existing = labServiceRepository.findById(id)
+                .orElseThrow(() -> new com.example.demograduation.exception.ResourceNotFoundException(
+                        "Dịch vụ CLS", "id", id));
+        existing.setName(labService.getName());
+        existing.setCategory(labService.getCategory());
+        existing.setDescription(labService.getDescription());
+        existing.setPrice(labService.getPrice());
+        existing.setTurnAroundMinutes(labService.getTurnAroundMinutes());
+        existing.setIsActive(labService.getIsActive());
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật dịch vụ CLS thành công",
+                labServiceRepository.save(existing)));
+    }
+
+    @DeleteMapping("/lab-services/{id}")
+    public ResponseEntity<ApiResponse<Void>> deleteLabService(@PathVariable Long id) {
+        labServiceRepository.deleteById(id);
+        return ResponseEntity.ok(ApiResponse.success("Xóa dịch vụ CLS thành công"));
     }
 }

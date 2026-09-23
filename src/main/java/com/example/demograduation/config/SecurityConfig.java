@@ -53,7 +53,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/icd10/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/medications").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/payment-config").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/lab-services").permitAll()
                         .requestMatchers("/api/v1/payment/**").permitAll()
+                        .requestMatchers("/api/v1/export/**").permitAll()
 
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/doctor/**").hasRole("DOCTOR")

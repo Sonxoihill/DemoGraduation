@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import axiosClient from '../../../api/axiosClient';
 import {
   BarChart,
@@ -13,7 +13,8 @@ import {
   Cell,
   Legend
 } from 'recharts';
-import { BarChart3, TrendingUp, AlertTriangle, Pill } from 'lucide-react';
+import { BarChart3, TrendingUp, AlertTriangle, Pill, FileDown } from 'lucide-react';
+
 
 const COLORS = ['#14b8a6', '#0284c7', '#8b5cf6', '#f59e0b', '#ef4444', '#10b981'];
 
@@ -51,8 +52,37 @@ const AnalyticsTab = () => {
     }
   };
 
+  const startDate = new Date(Date.now() - 30 * 86400000).toISOString().split('T')[0];
+  const endDate = new Date().toISOString().split('T')[0];
+
+  const handleExcelExport = (type) => {
+    const base = '/api/v1/export/excel';
+    if (type === 'revenue') window.open(`${base}/revenue?startDate=${startDate}&endDate=${endDate}`, '_blank');
+    if (type === 'appointments') window.open(`${base}/appointments?startDate=${startDate}&endDate=${endDate}`, '_blank');
+    if (type === 'medications') window.open(`${base}/medications`, '_blank');
+  };
+
   return (
     <div className="space-y-6">
+      {/* Excel Export Row */}
+      <div className="flex flex-wrap gap-2 p-4 bg-emerald-50 rounded-xl border border-emerald-200">
+        <span className="text-xs font-bold text-emerald-800 flex items-center gap-1 mr-2">
+          <FileDown className="w-4 h-4" /> Xuất Excel:
+        </span>
+        <button onClick={() => handleExcelExport('revenue')}
+          className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 transition">
+          <FileDown className="w-3.5 h-3.5" /> Doanh Thu (30 ngày)
+        </button>
+        <button onClick={() => handleExcelExport('appointments')}
+          className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 transition">
+          <FileDown className="w-3.5 h-3.5" /> Danh Sách Lịch Hẹn
+        </button>
+        <button onClick={() => handleExcelExport('medications')}
+          className="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 transition">
+          <FileDown className="w-3.5 h-3.5" /> Tồn Kho Thuốc
+        </button>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Daily Revenue Chart */}
         <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-xs space-y-4">
