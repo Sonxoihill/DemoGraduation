@@ -11,12 +11,16 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * Tác vụ ngầm tự động hủy các lịch hẹn chưa thanh toán sau 10 phút.
- * Chạy mỗi phút để quét và giải phóng slot.
+ * Tác vụ ngầm dọn dẹp lịch hẹn định kỳ.
+ *
+ * <p>Lưu ý nghiệp vụ mới: Đặt lịch không yêu cầu thanh toán trước.
+ * Scheduler này chỉ hủy các lịch CONFIRMED mà bệnh nhân không đến (no-show)
+ * sau khi ngày khám đã qua.</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -26,29 +30,33 @@ public class AppointmentCleanupScheduler {
     private final AppointmentRepository appointmentRepository;
     private final SlotRepository slotRepository;
 
-    @Scheduled(fixedRate = 60000) // Chạy mỗi 1 phút
+    /**
+     * Chạy mỗi ngày lúc 23:30 — tự động hủy lịch hẹn CONFIRMED của ngày hôm nay
+     * mà bệnh nhân không đến (no-show). Giải phóng slot để thống kê chính xác.
+     */
+    @Scheduled(cron = "0 30 23 * * *")
     @Transactional
-    public void cancelExpiredPendingAppointments() {
-        LocalDateTime cutoffTime = LocalDateTime.now().minusMinutes(10);
+    public void cancelNoShowAppointments() {
+        LocalDate today = LocalDate.now();
 
-        List<Appointment> expiredAppointments = appointmentRepository
-                .findByStatusAndBookingTimeBefore(AppointmentStatus.PENDING_PAYMENT, cutoffTime);
+        List<Appointment> noShowAppointments = appointmentRepository
+                .findNoShowAppointments(AppointmentStatus.CONFIRMED, today);
 
-        if (expiredAppointments.isEmpty()) {
+        if (noShowAppointments.isEmpty()) {
             return;
         }
 
-        for (Appointment appointment : expiredAppointments) {
+        for (Appointment appointment : noShowAppointments) {
             appointment.setStatus(AppointmentStatus.CANCELLED);
             appointmentRepository.save(appointment);
 
-            appointment.getSlot().setStatus(SlotStatus.AVAILABLE);
-            slotRepository.save(appointment.getSlot());
-
-            log.info("Đã hủy lịch hẹn {} do quá hạn thanh toán (10 phút)",
-                    appointment.getAppointmentCode());
+            // Không cần giải phóng slot vì ngày đã qua, slot tự nhiên không còn khả dụng
+            log.info("Đã đánh dấu no-show lịch hẹn {} - {} ({})",
+                    appointment.getAppointmentCode(),
+                    appointment.getPatientProfile().getFullName(),
+                    today);
         }
 
-        log.info("Đã hủy {} lịch hẹn quá hạn thanh toán", expiredAppointments.size());
+        log.info("Đã xử lý {} lịch hẹn no-show trong ngày {}", noShowAppointments.size(), today);
     }
 }

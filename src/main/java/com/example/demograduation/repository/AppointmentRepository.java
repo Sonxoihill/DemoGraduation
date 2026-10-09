@@ -8,7 +8,6 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -21,7 +20,14 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     Optional<Appointment> findByAppointmentCode(String appointmentCode);
 
-    List<Appointment> findByStatusAndBookingTimeBefore(AppointmentStatus status, LocalDateTime cutoffTime);
+    /**
+     * Tìm lịch hẹn no-show: trạng thái CONFIRMED nhưng ngày khám đã qua (< today),
+     * tức là bệnh nhân không đến. Dùng bởi scheduler cuối ngày.
+     */
+    @Query("SELECT a FROM Appointment a " +
+            "WHERE a.status = :status AND a.slot.date = :appointmentDate")
+    List<Appointment> findNoShowAppointments(@Param("status") AppointmentStatus status,
+                                             @Param("appointmentDate") LocalDate appointmentDate);
 
     @Query("SELECT a FROM Appointment a " +
             "JOIN FETCH a.slot s " +
@@ -34,6 +40,29 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     List<Appointment> findQueueByDoctorAndStatus(@Param("doctorId") Long doctorId,
                                                   @Param("status") AppointmentStatus status,
                                                   @Param("today") LocalDate today);
+
+    @Query("SELECT a FROM Appointment a " +
+            "JOIN FETCH a.slot s " +
+            "JOIN FETCH s.doctor d " +
+            "JOIN FETCH d.user u " +
+            "JOIN FETCH d.department dept " +
+            "JOIN FETCH a.patientProfile p " +
+            "WHERE d.id = :doctorId AND a.status IN :statuses AND s.date = :today " +
+            "ORDER BY CASE WHEN a.status = 'IN_PROGRESS' THEN 0 ELSE 1 END, a.queueNumber ASC")
+    List<Appointment> findQueueByDoctorAndStatuses(@Param("doctorId") Long doctorId,
+                                                    @Param("statuses") List<AppointmentStatus> statuses,
+                                                    @Param("today") LocalDate today);
+
+    @Query("SELECT a FROM Appointment a " +
+            "JOIN FETCH a.patientProfile pp " +
+            "JOIN FETCH a.slot s " +
+            "JOIN FETCH s.doctor d " +
+            "JOIN FETCH d.user u " +
+            "JOIN FETCH d.department dept " +
+            "WHERE a.status = 'COMPLETED' " +
+            "AND NOT EXISTS (SELECT 1 FROM Invoice inv WHERE inv.appointment.id = a.id) " +
+            "ORDER BY a.bookingTime DESC")
+    List<Appointment> findUnbilledCompletedAppointments();
 
     @Query("SELECT COUNT(a) FROM Appointment a WHERE a.slot.doctor.id = :doctorId " +
             "AND a.slot.date = :today " +

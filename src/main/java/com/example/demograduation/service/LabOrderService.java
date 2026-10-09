@@ -31,4 +31,7 @@ public interface LabOrderService {
 
     /** Lấy danh sách phiếu CLS đang thực hiện */
     List<LabOrder> getInProgressOrders();
+
+    /** Lấy danh sách phiếu CLS đã hoàn thành kết quả */
+    List<LabOrder> getCompletedOrders();
 }

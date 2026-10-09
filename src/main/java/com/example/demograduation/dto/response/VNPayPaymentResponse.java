@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 public class VNPayPaymentResponse {
     private String paymentUrl;
-    private String appointmentCode;
+    private String invoiceCode;   // Mã hóa đơn cần thanh toán
     private BigDecimal amount;
     private String message;
 }

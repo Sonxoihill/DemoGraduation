@@ -15,6 +15,9 @@ public interface InvoiceService {
     /** Lấy danh sách hóa đơn chờ thanh toán */
     List<Invoice> getPendingInvoices();
 
+    /** Lấy danh sách ca khám COMPLETED chưa tạo hóa đơn */
+    List<com.example.demograduation.entity.Appointment> getUnbilledAppointments();
+
     /** Lấy hóa đơn theo appointmentId */
     Invoice getByAppointmentId(Long appointmentId);
 

@@ -18,7 +18,8 @@ import {
   KeyRound,
   Lock,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  FlaskConical
 } from 'lucide-react';
 
 const Navbar = () => {
@@ -138,6 +139,16 @@ const Navbar = () => {
               >
                 <Stethoscope className="w-4 h-4" />
                 Phòng Bác Sĩ
+              </Link>
+            )}
+
+            {(hasRole('ROLE_LAB_TECHNICIAN') || hasRole('ROLE_ADMIN')) && (
+              <Link
+                to="/lab"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold bg-teal-50 text-teal-700 hover:bg-teal-100 rounded-lg transition border border-teal-200"
+              >
+                <FlaskConical className="w-4 h-4" />
+                Phòng Xét Nghiệm
               </Link>
             )}
 
@@ -277,6 +288,15 @@ const Navbar = () => {
                   className="block py-2 text-blue-700 font-bold"
                 >
                   Phòng Khám Bác Sĩ
+                </Link>
+              )}
+              {(hasRole('ROLE_LAB_TECHNICIAN') || hasRole('ROLE_ADMIN')) && (
+                <Link
+                  to="/lab"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block py-2 text-teal-700 font-bold"
+                >
+                  Phòng Xét Nghiệm
                 </Link>
               )}
               {hasRole('ROLE_PHARMACIST') && (

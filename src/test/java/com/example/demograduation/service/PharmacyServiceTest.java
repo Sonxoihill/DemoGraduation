@@ -6,6 +6,9 @@ import com.example.demograduation.entity.PatientProfile;
 import com.example.demograduation.entity.PrescriptionItem;
 import com.example.demograduation.entity.Appointment;
 import com.example.demograduation.exception.BadRequestException;
+import com.example.demograduation.entity.Invoice;
+import com.example.demograduation.enums.InvoiceStatus;
+import com.example.demograduation.repository.InvoiceRepository;
 import com.example.demograduation.repository.MedicalRecordRepository;
 import com.example.demograduation.repository.MedicationRepository;
 import com.example.demograduation.repository.PrescriptionItemRepository;
@@ -41,6 +44,9 @@ class PharmacyServiceTest {
     private MedicationRepository medicationRepository;
 
     @Mock
+    private InvoiceRepository invoiceRepository;
+
+    @Mock
     private SimpMessagingTemplate messagingTemplate;
 
     @InjectMocks
@@ -49,6 +55,7 @@ class PharmacyServiceTest {
     private Medication medication;
     private MedicalRecord medicalRecord;
     private PrescriptionItem prescriptionItem;
+    private Invoice paidInvoice;
 
     @BeforeEach
     void setUp() {
@@ -78,6 +85,14 @@ class PharmacyServiceTest {
                 .dispensed(false)
                 .unitPrice(BigDecimal.valueOf(5000))
                 .build();
+
+        paidInvoice = Invoice.builder()
+                .id(1L)
+                .status(InvoiceStatus.PAID)
+                .build();
+
+        lenient().when(invoiceRepository.findByAppointmentId(any())).thenReturn(Optional.of(paidInvoice));
+        lenient().when(prescriptionItemRepository.findByMedicalRecordId(any())).thenReturn(List.of(prescriptionItem));
     }
 
     @Test
@@ -136,6 +151,26 @@ class PharmacyServiceTest {
             pharmacyService.dispenseMedication(100L);
         });
 
+        assertFalse(prescriptionItem.getDispensed());
+        verify(medicationRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Ném ngoại lệ khi bệnh nhân chưa thanh toán hóa đơn viện phí")
+    void dispenseMedication_UnpaidInvoice_ThrowsException() {
+        Invoice unpaidInvoice = Invoice.builder()
+                .id(1L)
+                .status(InvoiceStatus.PENDING)
+                .build();
+        when(invoiceRepository.findByAppointmentId(any())).thenReturn(Optional.of(unpaidInvoice));
+        when(medicalRecordRepository.findById(100L)).thenReturn(Optional.of(medicalRecord));
+        when(prescriptionItemRepository.findByMedicalRecordId(100L)).thenReturn(List.of(prescriptionItem));
+
+        BadRequestException ex = assertThrows(BadRequestException.class, () -> {
+            pharmacyService.dispenseMedication(100L);
+        });
+
+        assertTrue(ex.getMessage().contains("chưa thanh toán"));
         assertFalse(prescriptionItem.getDispensed());
         verify(medicationRepository, never()).save(any());
     }

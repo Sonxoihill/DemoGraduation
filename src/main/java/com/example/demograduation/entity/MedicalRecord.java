@@ -43,6 +43,9 @@ public class MedicalRecord {
     @Builder.Default
     private List<PrescriptionItem> prescriptionItems = new ArrayList<>();
 
+    @Transient
+    private Invoice invoice;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 

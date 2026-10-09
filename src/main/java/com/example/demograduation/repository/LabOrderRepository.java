@@ -14,23 +14,54 @@ public interface LabOrderRepository extends JpaRepository<LabOrder, Long> {
 
     List<LabOrder> findByAppointmentIdOrderByCreatedAtDesc(Long appointmentId);
 
+    @Query("SELECT DISTINCT lo FROM LabOrder lo " +
+            "LEFT JOIN FETCH lo.items item " +
+            "LEFT JOIN FETCH item.labService " +
+            "WHERE lo.appointment.id = :appointmentId " +
+            "ORDER BY lo.createdAt DESC")
+    List<LabOrder> findByAppointmentIdWithItems(@Param("appointmentId") Long appointmentId);
+
     List<LabOrder> findByStatusOrderByCreatedAtAsc(LabOrderStatus status);
 
-    @Query("SELECT lo FROM LabOrder lo " +
+    @Query("SELECT DISTINCT lo FROM LabOrder lo " +
             "JOIN FETCH lo.appointment a " +
             "JOIN FETCH a.patientProfile pp " +
             "JOIN FETCH lo.doctor d " +
             "JOIN FETCH d.user u " +
+            "LEFT JOIN FETCH lo.items item " +
+            "LEFT JOIN FETCH item.labService " +
             "WHERE lo.status = :status " +
             "ORDER BY lo.createdAt ASC")
     List<LabOrder> findByStatusWithDetails(@Param("status") LabOrderStatus status);
 
-    @Query("SELECT lo FROM LabOrder lo " +
+    @Query("SELECT DISTINCT lo FROM LabOrder lo " +
             "JOIN FETCH lo.appointment a " +
             "JOIN FETCH a.patientProfile pp " +
             "JOIN FETCH lo.doctor d " +
             "JOIN FETCH d.user u " +
+            "LEFT JOIN FETCH lo.items item " +
+            "LEFT JOIN FETCH item.labService " +
             "WHERE lo.status IN :statuses " +
             "ORDER BY lo.createdAt ASC")
     List<LabOrder> findByStatusInWithDetails(@Param("statuses") List<LabOrderStatus> statuses);
+
+    @Query("SELECT DISTINCT lo FROM LabOrder lo " +
+            "JOIN FETCH lo.appointment a " +
+            "JOIN FETCH a.patientProfile pp " +
+            "JOIN FETCH lo.doctor d " +
+            "JOIN FETCH d.user u " +
+            "LEFT JOIN FETCH lo.items item " +
+            "LEFT JOIN FETCH item.labService " +
+            "WHERE lo.id = :id")
+    java.util.Optional<LabOrder> findByIdWithDetails(@Param("id") Long id);
+
+    /**
+     * Kiểm tra xem appointment có LabOrder nào chưa hoàn thành không.
+     * Dùng để chặn bác sĩ kết thúc ca khám khi bệnh nhân vẫn đang chờ kết quả CLS.
+     * Các trạng thái chưa hoàn thành: AWAITING_PAYMENT, PAID, IN_PROGRESS
+     */
+    @Query("SELECT COUNT(lo) > 0 FROM LabOrder lo " +
+            "WHERE lo.appointment.id = :appointmentId " +
+            "AND lo.status <> com.example.demograduation.enums.LabOrderStatus.COMPLETED")
+    boolean existsIncompleteLabOrders(@Param("appointmentId") Long appointmentId);
 }

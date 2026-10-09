@@ -33,6 +33,11 @@ public class BookingServiceImpl implements BookingService {
     private final QrCodeGenerator qrCodeGenerator;
     private final EmailService emailService;
 
+    /**
+     * Đặt lịch khám — không yêu cầu thanh toán trước.
+     * Sau khi đặt thành công, trạng thái = CONFIRMED ngay và gửi QR Code qua email.
+     * Thanh toán sẽ được thực hiện tại quầy sau khi hoàn tất khám + phát thuốc.
+     */
     @Override
     @Transactional
     public Appointment bookAppointment(Long userId, BookingRequest request) {
@@ -42,6 +47,7 @@ public class BookingServiceImpl implements BookingService {
         if (!profile.getUser().getId().equals(userId)) {
             throw new BadRequestException("Bạn không có quyền đặt lịch cho hồ sơ này");
         }
+
         Slot slot = slotRepository.findById(request.getSlotId())
                 .orElseThrow(() -> new ResourceNotFoundException("Slot khám", "id", request.getSlotId()));
 
@@ -60,57 +66,40 @@ public class BookingServiceImpl implements BookingService {
                     .patientProfile(profile)
                     .slot(slot)
                     .symptoms(request.getSymptoms())
-                    .status(AppointmentStatus.PENDING_PAYMENT)
+                    .status(AppointmentStatus.CONFIRMED)   // Xác nhận ngay, không chờ thanh toán
+                    .qrCodeUrl(appointmentCode)
                     .build();
 
-            return appointmentRepository.save(appointment);
+            appointment = appointmentRepository.save(appointment);
+
+            // Gửi QR Code qua email ngay sau khi đặt lịch thành công
+            try {
+                byte[] qrCodeImage = qrCodeGenerator.generateQrCodeImage(appointmentCode);
+                Doctor doctor = slot.getDoctor();
+                String dateTime = slot.getDate().toString() + " "
+                        + slot.getStartTime().toString() + " - " + slot.getEndTime().toString();
+
+                emailService.sendBookingConfirmation(
+                        profile.getUser().getEmail(),
+                        profile.getFullName(),
+                        appointmentCode,
+                        doctor.getUser().getFullName(),
+                        doctor.getDepartment().getName(),
+                        dateTime,
+                        qrCodeImage
+                );
+                log.info("Đã gửi email xác nhận lịch khám {} cho {}", appointmentCode, profile.getFullName());
+            } catch (Exception e) {
+                // Lỗi gửi email không làm rollback transaction đặt lịch
+                log.error("Lỗi gửi email xác nhận lịch hẹn {}: {}", appointmentCode, e.getMessage());
+            }
+
+            return appointment;
 
         } catch (ObjectOptimisticLockingFailureException e) {
             log.warn("Optimistic locking failure cho slot {}: {}", request.getSlotId(), e.getMessage());
             throw new SlotAlreadyBookedException();
         }
-    }
-
-    @Override
-    @Transactional
-    public Appointment confirmPayment(String appointmentCode) {
-        Appointment appointment = appointmentRepository.findByAppointmentCode(appointmentCode)
-                .orElseThrow(() -> new ResourceNotFoundException("Lịch hẹn", "mã", appointmentCode));
-
-        if (appointment.getStatus() == AppointmentStatus.CONFIRMED) {
-            log.info("Lịch hẹn {} đã được xác nhận thanh toán trước đó", appointmentCode);
-            return appointment;
-        }
-
-        if (appointment.getStatus() != AppointmentStatus.PENDING_PAYMENT) {
-            throw new BadRequestException("Lịch hẹn không ở trạng thái chờ thanh toán (Trạng thái hiện tại: " + appointment.getStatus() + ")");
-        }
-
-        appointment.setStatus(AppointmentStatus.CONFIRMED);
-
-        try {
-            byte[] qrCodeImage = qrCodeGenerator.generateQrCodeImage(appointmentCode);
-            appointment.setQrCodeUrl(appointmentCode);
-
-            Slot slot = appointment.getSlot();
-            Doctor doctor = slot.getDoctor();
-            String dateTime = slot.getDate().toString() + " " +
-                    slot.getStartTime().toString() + " - " + slot.getEndTime().toString();
-
-            emailService.sendBookingConfirmation(
-                    appointment.getPatientProfile().getUser().getEmail(),
-                    appointment.getPatientProfile().getFullName(),
-                    appointmentCode,
-                    doctor.getUser().getFullName(),
-                    doctor.getDepartment().getName(),
-                    dateTime,
-                    qrCodeImage
-            );
-        } catch (Exception e) {
-            log.error("Lỗi sinh QR Code hoặc gửi email: {}", e.getMessage());
-        }
-
-        return appointmentRepository.save(appointment);
     }
 
     @Override
@@ -123,9 +112,13 @@ public class BookingServiceImpl implements BookingService {
             throw new BadRequestException("Bạn không có quyền hủy lịch hẹn này");
         }
 
-        if (appointment.getStatus() == AppointmentStatus.COMPLETED ||
-                appointment.getStatus() == AppointmentStatus.IN_PROGRESS) {
+        if (appointment.getStatus() == AppointmentStatus.COMPLETED
+                || appointment.getStatus() == AppointmentStatus.IN_PROGRESS) {
             throw new BadRequestException("Không thể hủy lịch hẹn đang hoặc đã khám");
+        }
+
+        if (appointment.getStatus() == AppointmentStatus.CHECKED_IN) {
+            throw new BadRequestException("Bệnh nhân đã check-in tại viện, không thể hủy online. Vui lòng liên hệ quầy tiếp tân");
         }
 
         Slot slot = appointment.getSlot();
@@ -134,6 +127,9 @@ public class BookingServiceImpl implements BookingService {
 
         appointment.setStatus(AppointmentStatus.CANCELLED);
         appointmentRepository.save(appointment);
+
+        log.info("Đã hủy lịch hẹn {} của bệnh nhân {}", appointment.getAppointmentCode(),
+                appointment.getPatientProfile().getFullName());
     }
 
     @Override

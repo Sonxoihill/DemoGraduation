@@ -233,12 +233,11 @@ public class AdminController {
         long confirmedCount = allDayAppointments.stream()
                 .filter(a -> a.getStatus() == com.example.demograduation.enums.AppointmentStatus.CONFIRMED)
                 .count();
-        long pendingCount = allDayAppointments.stream()
-                .filter(a -> a.getStatus() == com.example.demograduation.enums.AppointmentStatus.PENDING_PAYMENT)
-                .count();
         long cancelledCount = allDayAppointments.stream()
                 .filter(a -> a.getStatus() == com.example.demograduation.enums.AppointmentStatus.CANCELLED)
                 .count();
+        // Không còn PENDING_PAYMENT - lịch hẹn được xác nhận ngay sau khi đặt
+        long pendingCount = 0L; // Giữ biến để tránh thay đổi nhiều phần code bên dưới
 
         java.math.BigDecimal totalRevenue = allDayAppointments.stream()
                 .filter(a -> a.getStatus() == com.example.demograduation.enums.AppointmentStatus.COMPLETED

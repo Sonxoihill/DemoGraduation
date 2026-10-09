@@ -1,5 +1,6 @@
 package com.example.demograduation.repository;
 
+import com.example.demograduation.entity.Invoice;
 import com.example.demograduation.entity.MedicalRecord;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -36,12 +37,17 @@ public interface MedicalRecordRepository extends JpaRepository<MedicalRecord, Lo
     List<Object[]> topIcd10Diagnoses(@Param("startDate") LocalDate startDate,
                                       @Param("endDate") LocalDate endDate);
 
+    /**
+     * Danh sách bệnh án có đơn thuốc chưa phát của ca khám đã hoàn tất (COMPLETED).
+     * Phục vụ dược sĩ kiểm tra, chuẩn bị thuốc và phát thuốc.
+     */
     @Query("SELECT DISTINCT mr FROM MedicalRecord mr " +
             "JOIN FETCH mr.appointment a " +
             "JOIN FETCH a.patientProfile pp " +
             "JOIN FETCH a.slot s " +
             "JOIN FETCH s.doctor d " +
             "JOIN FETCH d.user u " +
+            "LEFT JOIN FETCH mr.icd10Disease " +
             "JOIN mr.prescriptionItems pi " +
             "WHERE a.status = 'COMPLETED' AND pi.dispensed = false " +
             "ORDER BY mr.createdAt ASC")

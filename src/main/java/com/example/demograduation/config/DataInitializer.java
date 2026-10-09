@@ -34,6 +34,7 @@ public class DataInitializer implements CommandLineRunner {
     public void run(String... args) {
         initRoles();
         initAdminAccount();
+        initStaffAccounts(); // Tạo tài khoản nhân viên (tiếp tân, dược sĩ, KTV) — luôn chạy
         initDepartments();
         initDoctors();
         initIcd10Diseases();
@@ -109,12 +110,7 @@ public class DataInitializer implements CommandLineRunner {
         log.info("Đã khởi tạo {} chuyên khoa", departments.length);
     }
 
-    private void initDoctors() {
-        if (doctorRepository.count() > 0) return;
-
-        Role doctorRole = roleRepository.findByName(RoleName.ROLE_DOCTOR)
-                .orElseThrow(() -> new RuntimeException("Chưa khởi tạo vai trò DOCTOR"));
-
+    private void initStaffAccounts() {
         // Tạo tài khoản tiếp tân
         if (userRepository.findByUsername("reception01").isEmpty()) {
             Role receptionRole = roleRepository.findByName(RoleName.ROLE_RECEPTIONIST)
@@ -146,6 +142,29 @@ public class DataInitializer implements CommandLineRunner {
             userRepository.save(pharmacist);
             log.info("Đã tạo tài khoản Dược sĩ (pharmacist01 / 123456)");
         }
+
+        // Tạo tài khoản kỹ thuật viên xét nghiệm (KTV Cận lâm sàng)
+        if (userRepository.findByUsername("lab01").isEmpty()) {
+            Role labRole = roleRepository.findByName(RoleName.ROLE_LAB_TECHNICIAN)
+                    .orElseThrow(() -> new RuntimeException("Chưa khởi tạo vai trò LAB_TECHNICIAN"));
+            User labTech = User.builder()
+                    .username("lab01")
+                    .password(passwordEncoder.encode("123456"))
+                    .email("lab01@hospital.com")
+                    .fullName("KTV. Lê Văn Xét Nghiệm")
+                    .status(UserStatus.ACTIVE)
+                    .roles(Collections.singleton(labRole))
+                    .build();
+            userRepository.save(labTech);
+            log.info("Đã tạo tài khoản Kỹ thuật viên Xét nghiệm (lab01 / 123456)");
+        }
+    }
+
+    private void initDoctors() {
+        if (doctorRepository.count() > 0) return;
+
+        Role doctorRole = roleRepository.findByName(RoleName.ROLE_DOCTOR)
+                .orElseThrow(() -> new RuntimeException("Chưa khởi tạo vai trò DOCTOR"));
 
         // Tạo bác sĩ mẫu
         String[][] doctorData = {

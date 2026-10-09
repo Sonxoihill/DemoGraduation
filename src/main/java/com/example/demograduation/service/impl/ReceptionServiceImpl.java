@@ -33,7 +33,8 @@ public class ReceptionServiceImpl implements ReceptionService {
                 .orElseThrow(() -> new ResourceNotFoundException("Lịch hẹn", "mã", appointmentCode));
 
         if (appointment.getStatus() != AppointmentStatus.CONFIRMED) {
-            throw new BadRequestException("Lịch hẹn chưa được xác nhận thanh toán hoặc đã check-in");
+            throw new BadRequestException("Lịch hẹn không ở trạng thái có thể check-in (trạng thái hiện tại: "
+                    + appointment.getStatus() + ")");
         }
 
         if (!appointment.getSlot().getDate().equals(LocalDate.now())) {

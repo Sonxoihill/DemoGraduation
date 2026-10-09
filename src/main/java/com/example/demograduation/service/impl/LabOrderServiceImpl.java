@@ -45,10 +45,12 @@ public class LabOrderServiceImpl implements LabOrderService {
         Doctor doctor = doctorRepository.findByUserId(doctorUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Bác sĩ", "userId", doctorUserId));
 
+        // Bác sĩ chỉ định → Phiếu CLS bắn thẳng sang phòng Xét nghiệm (PENDING_LAB)
+        // Không cần qua bước thu phí trước — thanh toán tập trung cuối cùng qua hóa đơn tổng hợp
         LabOrder labOrder = LabOrder.builder()
                 .appointment(appointment)
                 .doctor(doctor)
-                .status(LabOrderStatus.AWAITING_PAYMENT)
+                .status(LabOrderStatus.PENDING_LAB)
                 .clinicalNote(request.getClinicalNote())
                 .build();
 
@@ -76,17 +78,19 @@ public class LabOrderServiceImpl implements LabOrderService {
         labOrder.setItems(items);
         labOrder = labOrderRepository.save(labOrder);
 
-        log.info("Bác sĩ {} chỉ định CLS cho BN {}: {} dịch vụ, tổng {} VNĐ",
+        log.info("Bác sĩ {} chỉ định CLS cho BN {}: {} dịch vụ, tổng {} VNĐ → Gửi thẳng sang phòng Xét Nghiệm",
                 doctor.getUser().getFullName(),
                 appointment.getPatientProfile().getFullName(),
                 items.size(), totalAmount);
 
-        return labOrder;
+        return labOrderRepository.findByIdWithDetails(labOrder.getId()).orElse(labOrder);
     }
 
     @Override
     @Transactional
     public LabOrder confirmPayment(Long labOrderId) {
+        // Legacy — không còn cần bước thu phí CLS riêng lẻ
+        // Giữ lại method để backward compatibility
         LabOrder labOrder = labOrderRepository.findById(labOrderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Phiếu CLS", "id", labOrderId));
 
@@ -94,10 +98,10 @@ public class LabOrderServiceImpl implements LabOrderService {
             throw new BadRequestException("Phiếu CLS không ở trạng thái chờ thanh toán");
         }
 
-        labOrder.setStatus(LabOrderStatus.PAID);
+        labOrder.setStatus(LabOrderStatus.PENDING_LAB);
         labOrder.setPaidAt(LocalDateTime.now());
 
-        log.info("Đã thanh toán phí CLS #{}: {} VNĐ", labOrderId, labOrder.getTotalAmount());
+        log.info("Đã xử lý phí CLS #{}: {} VNĐ", labOrderId, labOrder.getTotalAmount());
 
         return labOrderRepository.save(labOrder);
     }
@@ -108,15 +112,18 @@ public class LabOrderServiceImpl implements LabOrderService {
         LabOrder labOrder = labOrderRepository.findById(labOrderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Phiếu CLS", "id", labOrderId));
 
-        if (labOrder.getStatus() != LabOrderStatus.PAID) {
-            throw new BadRequestException("Phiếu CLS chưa được thanh toán");
+        // KTV có thể tiếp nhận mẫu khi phiếu ở trạng thái PENDING_LAB (luồng mới) hoặc PAID (legacy)
+        if (labOrder.getStatus() != LabOrderStatus.PENDING_LAB
+                && labOrder.getStatus() != LabOrderStatus.PAID) {
+            throw new BadRequestException("Phiếu CLS chưa sẵn sàng để tiếp nhận mẫu (trạng thái: " + labOrder.getStatus() + ")");
         }
 
         labOrder.setStatus(LabOrderStatus.IN_PROGRESS);
 
-        log.info("Bắt đầu thực hiện CLS #{}", labOrderId);
+        log.info("KTV Xét nghiệm đã tiếp nhận mẫu và bắt đầu phân tích CLS #{}", labOrderId);
 
-        return labOrderRepository.save(labOrder);
+        labOrderRepository.save(labOrder);
+        return labOrderRepository.findByIdWithDetails(labOrderId).orElse(labOrder);
     }
 
     @Override
@@ -148,42 +155,63 @@ public class LabOrderServiceImpl implements LabOrderService {
         labOrder.setCompletedAt(LocalDateTime.now());
         labOrder = labOrderRepository.save(labOrder);
 
+        // Kiểm tra còn phiếu CLS nào chưa hoàn thành của cùng appointment
+        Long appointmentId = labOrder.getAppointment().getId();
+        List<LabOrder> allLabOrders = labOrderRepository.findByAppointmentIdOrderByCreatedAtDesc(appointmentId);
+        boolean allCompleted = allLabOrders.stream()
+                .allMatch(lo -> lo.getStatus() == LabOrderStatus.COMPLETED);
+
         // Gửi thông báo real-time về màn hình bác sĩ
         Long doctorUserId = labOrder.getDoctor().getUser().getId();
         String patientName = labOrder.getAppointment().getPatientProfile().getFullName();
+
+        String notificationMessage;
+        if (allCompleted) {
+            notificationMessage = "✅ Bệnh nhân " + patientName +
+                    " đã có đủ kết quả cận lâm sàng. Bệnh nhân sẽ quay lại phòng khám.";
+        } else {
+            notificationMessage = "🔴 Bệnh nhân " + patientName +
+                    " đã có kết quả phiếu CLS #" + labOrder.getId() +
+                    ". Vẫn còn phiếu khác chưa hoàn thành.";
+        }
 
         messagingTemplate.convertAndSend(
                 "/topic/doctor/" + doctorUserId,
                 new LabResultNotification(
                         labOrder.getId(),
-                        labOrder.getAppointment().getId(),
+                        appointmentId,
                         patientName,
-                        "Bệnh nhân " + patientName + " đã có kết quả cận lâm sàng"
+                        notificationMessage,
+                        allCompleted
                 )
         );
 
-        log.info("Đã nhập kết quả CLS #{} cho BN {}, thông báo BS {}",
-                labOrder.getId(), patientName, labOrder.getDoctor().getUser().getFullName());
+        log.info("Đã nhập kết quả CLS #{} cho BN {}, thông báo BS {}, tất cả hoàn thành: {}",
+                labOrder.getId(), patientName, labOrder.getDoctor().getUser().getFullName(), allCompleted);
 
-        return labOrder;
+        return labOrderRepository.findByIdWithDetails(labOrder.getId()).orElse(labOrder);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<LabOrder> getByAppointmentId(Long appointmentId) {
-        return labOrderRepository.findByAppointmentIdOrderByCreatedAtDesc(appointmentId);
+        return labOrderRepository.findByAppointmentIdWithItems(appointmentId);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<LabOrder> getPendingPayment() {
+        // Legacy method — trả về các phiếu AWAITING_PAYMENT (nếu còn data cũ)
         return labOrderRepository.findByStatusWithDetails(LabOrderStatus.AWAITING_PAYMENT);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<LabOrder> getPaidOrders() {
-        return labOrderRepository.findByStatusWithDetails(LabOrderStatus.PAID);
+        // Luồng mới: trả về phiếu PENDING_LAB (chờ KTV tiếp nhận) + PAID (legacy)
+        return labOrderRepository.findByStatusInWithDetails(
+                List.of(LabOrderStatus.PENDING_LAB, LabOrderStatus.PAID)
+        );
     }
 
     @Override
@@ -192,6 +220,18 @@ public class LabOrderServiceImpl implements LabOrderService {
         return labOrderRepository.findByStatusWithDetails(LabOrderStatus.IN_PROGRESS);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<LabOrder> getCompletedOrders() {
+        return labOrderRepository.findByStatusWithDetails(LabOrderStatus.COMPLETED);
+    }
+
+    /**
+     * Thông báo real-time gửi về màn hình bác sĩ khi có kết quả CLS.
+     *
+     * @param allCompleted true = tất cả phiếu CLS đã xong → bệnh nhân sẽ quay lại phòng khám
+     */
     public record LabResultNotification(Long labOrderId, Long appointmentId,
-                                         String patientName, String message) {}
+                                         String patientName, String message,
+                                         boolean allCompleted) {}
 }

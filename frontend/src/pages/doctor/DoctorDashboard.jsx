@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axiosClient from '../../api/axiosClient';
+import { useAuth } from '../../context/AuthContext';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import {
@@ -31,7 +32,8 @@ import {
   Download,
   FileDown,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Bell
 } from 'lucide-react';
 
 const LAB_CATEGORY_LABEL = {
@@ -43,10 +45,12 @@ const LAB_CATEGORY_LABEL = {
 };
 
 const DoctorDashboard = () => {
+  const { user } = useAuth();
   const [queue, setQueue] = useState([]);
   const [loadingQueue, setLoadingQueue] = useState(false);
   const [currentAppt, setCurrentAppt] = useState(null);
   const [wsConnected, setWsConnected] = useState(false);
+  const [labAlert, setLabAlert] = useState(null);
 
   // ICD-10 Autocomplete state
   const [icdSearchTerm, setIcdSearchTerm] = useState('');
@@ -91,6 +95,11 @@ const DoctorDashboard = () => {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
+  const currentApptRef = useRef(currentAppt);
+  useEffect(() => {
+    currentApptRef.current = currentAppt;
+  }, [currentAppt]);
+
   useEffect(() => {
     fetchQueue();
     fetchMedications();
@@ -107,6 +116,22 @@ const DoctorDashboard = () => {
           client.subscribe('/topic/queue/1', () => fetchQueue());
           client.subscribe('/topic/queue/2', () => fetchQueue());
           client.subscribe('/topic/queue/3', () => fetchQueue());
+
+          if (user?.id) {
+            client.subscribe(`/topic/doctor/${user.id}`, (msg) => {
+              try {
+                const data = JSON.parse(msg.body);
+                setLabAlert(data);
+                fetchQueue();
+                if (currentApptRef.current && currentApptRef.current.id === data.appointmentId) {
+                  fetchExistingLabOrders(data.appointmentId);
+                  setShowLabSection(true);
+                }
+              } catch (e) {
+                console.error(e);
+              }
+            });
+          }
         },
         onDisconnect: () => setWsConnected(false),
       });
@@ -115,7 +140,7 @@ const DoctorDashboard = () => {
       console.warn('Không thể kết nối WebSocket Bác sĩ:', e);
     }
     return () => { if (client) client.deactivate(); };
-  }, []);
+  }, [user?.id]);
 
   const fetchQueue = async () => {
     setLoadingQueue(true);
@@ -377,6 +402,40 @@ const DoctorDashboard = () => {
         </button>
       </div>
 
+      {/* Real-time CLS Notification Banner */}
+      {labAlert && (
+        <div className={`p-4 rounded-xl border text-xs flex items-center justify-between shadow-md transition-all ${
+          labAlert.allCompleted
+            ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+            : 'bg-amber-50 border-amber-300 text-amber-900'
+        }`}>
+          <div className="flex items-center gap-2.5 font-bold">
+            <Bell className={`w-5 h-5 shrink-0 ${labAlert.allCompleted ? 'text-emerald-600 animate-bounce' : 'text-amber-600'}`} />
+            <span>{labAlert.message}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            {currentAppt?.id === labAlert.appointmentId && (
+              <button
+                type="button"
+                onClick={() => {
+                  fetchExistingLabOrders(labAlert.appointmentId);
+                  setShowLabSection(true);
+                }}
+                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[11px] flex items-center gap-1 shadow-xs"
+              >
+                <RefreshCw className="w-3 h-3" /> Xem Kết Quả
+              </button>
+            )}
+            <button
+              onClick={() => setLabAlert(null)}
+              className="p-1 hover:bg-black/5 rounded-lg text-gray-500 hover:text-gray-800 transition"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {error && (
         <div className="p-4 bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg flex items-center gap-2">
           <AlertCircle className="w-5 h-5 shrink-0" />
@@ -415,10 +474,10 @@ const DoctorDashboard = () => {
           <div className="flex items-center justify-between pb-3 border-b border-gray-100">
             <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">
               <Users className="w-5 h-5 text-blue-600" />
-              Hàng Đợi Chờ Khám ({queue.length})
+              Hàng Đợi Phòng Khám ({queue.length})
             </h2>
             <button onClick={fetchQueue} className="text-xs text-blue-600 hover:underline font-bold flex items-center gap-1">
-              <RefreshCw className="w-3 h-3" /> Làm mới
+              <RefreshCw className="w-3.5 h-3.5" /> Làm mới
             </button>
           </div>
 
@@ -432,30 +491,47 @@ const DoctorDashboard = () => {
             </div>
           ) : (
             <div className="space-y-3 max-h-[600px] overflow-y-auto custom-scrollbar">
-              {queue.map((appt) => (
-                <div
-                  key={appt.id}
-                  className="p-4 bg-gray-50 hover:bg-blue-50/60 rounded-lg border border-gray-100 transition flex items-center justify-between"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-md border border-red-200 text-xs">
-                        #{appt.queueNumber}
-                      </span>
-                      <span className="font-bold text-gray-800 text-xs">{appt.patientProfile?.fullName}</span>
-                    </div>
-                    <span className="block text-[11px] text-gray-500">
-                      {appt.appointmentCode} • {appt.patientProfile?.gender === 'NAM' ? 'Nam' : 'Nữ'}
-                    </span>
-                  </div>
-                  <button
-                    onClick={() => handleStartExam(appt)}
-                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition"
+              {queue.map((appt) => {
+                const isInProgress = appt.status === 'IN_PROGRESS';
+                const isSelected = currentAppt?.id === appt.id;
+                return (
+                  <div
+                    key={appt.id}
+                    className={`p-4 rounded-xl border transition flex items-center justify-between gap-2 ${
+                      isSelected
+                        ? 'bg-blue-50 border-blue-500 shadow-sm'
+                        : isInProgress
+                        ? 'bg-amber-50/70 border-amber-300 hover:bg-amber-100/70'
+                        : 'bg-gray-50 hover:bg-blue-50/60 border-gray-200'
+                    }`}
                   >
-                    Bắt đầu khám
-                  </button>
-                </div>
-              ))}
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-mono font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-md border border-red-200 text-xs">
+                          #{appt.queueNumber}
+                        </span>
+                        <span className="font-bold text-gray-800 text-xs truncate">{appt.patientProfile?.fullName}</span>
+                        {isInProgress && (
+                          <span className="px-1.5 py-0.5 bg-amber-100 text-amber-800 border border-amber-200 rounded text-[9px] font-bold">
+                            ĐANG KHÁM
+                          </span>
+                        )}
+                      </div>
+                      <span className="block text-[11px] text-gray-500">
+                        {appt.appointmentCode} • {appt.patientProfile?.gender === 'NAM' ? 'Nam' : 'Nữ'}
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => handleStartExam(appt)}
+                      className={`px-3 py-1.5 text-white font-bold text-xs rounded-xl shadow-xs transition shrink-0 ${
+                        isInProgress ? 'bg-amber-600 hover:bg-amber-700' : 'bg-blue-600 hover:bg-blue-700'
+                      }`}
+                    >
+                      {isInProgress ? 'Tiếp tục khám' : 'Bắt đầu khám'}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
@@ -640,24 +716,90 @@ const DoctorDashboard = () => {
                   <div className="space-y-4">
                     {/* Existing lab orders */}
                     {loadingLabOrders ? (
-                      <div className="h-10 bg-teal-50 rounded-xl animate-pulse" />
+                      <div className="h-12 bg-teal-50 rounded-xl animate-pulse" />
                     ) : existingLabOrders.length > 0 && (
-                      <div className="p-3 bg-teal-50 rounded-xl border border-teal-200 space-y-2">
-                        <p className="text-[11px] font-bold text-teal-700 uppercase">Phiếu CLS đã chỉ định:</p>
-                        {existingLabOrders.map((order) => (
-                          <div key={order.id} className="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-teal-100 text-xs">
-                            <span className="font-bold text-gray-800">Phiếu #{order.id}</span>
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              order.status === 'PENDING_PAYMENT' ? 'bg-yellow-100 text-yellow-700' :
-                              order.status === 'PAID' ? 'bg-blue-100 text-blue-700' :
-                              order.status === 'IN_PROGRESS' ? 'bg-purple-100 text-purple-700' :
-                              order.status === 'COMPLETED' ? 'bg-green-100 text-green-700' :
-                              'bg-gray-100 text-gray-700'
-                            }`}>
-                              {order.status}
-                            </span>
-                          </div>
-                        ))}
+                      <div className="p-4 bg-teal-50/80 rounded-xl border border-teal-200 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs font-bold text-teal-800 uppercase flex items-center gap-1.5">
+                            <FlaskConical className="w-4 h-4 text-teal-600" />
+                            Danh Sách Phiếu CLS & Kết Quả ({existingLabOrders.length}):
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => currentAppt && fetchExistingLabOrders(currentAppt.id)}
+                            className="text-[11px] text-teal-700 hover:underline flex items-center gap-1 font-bold"
+                          >
+                            <RefreshCw className="w-3 h-3" /> Cập nhật kết quả
+                          </button>
+                        </div>
+
+                        {existingLabOrders.map((order) => {
+                          const isAwaiting = order.status === 'AWAITING_PAYMENT' || order.status === 'PENDING_PAYMENT';
+                          const isPendingLab = order.status === 'PENDING_LAB' || order.status === 'PAID';
+                          const items = order.items || order.labOrderItems || [];
+                          return (
+                            <div key={order.id} className="bg-white rounded-xl border border-teal-100 p-4 space-y-3 shadow-xs">
+                              <div className="flex items-start justify-between border-b border-gray-100 pb-2">
+                                <div>
+                                  <span className="font-bold text-gray-800 text-xs">Phiếu Chỉ Định CLS #{order.id}</span>
+                                  {order.clinicalNote && (
+                                    <p className="text-[11px] text-gray-500 italic mt-0.5">Chỉ định: {order.clinicalNote}</p>
+                                  )}
+                                </div>
+                                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                  isAwaiting ? 'bg-yellow-100 text-yellow-800 border border-yellow-200' :
+                                  isPendingLab ? 'bg-blue-100 text-blue-800 border border-blue-200' :
+                                  order.status === 'IN_PROGRESS' ? 'bg-purple-100 text-purple-800 border border-purple-200' :
+                                  'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                }`}>
+                                  {isAwaiting ? 'Chờ thu phí' :
+                                   isPendingLab ? 'Chờ phòng xét nghiệm tiếp nhận' :
+                                   order.status === 'IN_PROGRESS' ? 'Đang xét nghiệm' : 'Đã có kết quả'}
+                                </span>
+                              </div>
+
+                              {/* Test items and results */}
+                              <div className="space-y-2">
+                                {items.map((item) => (
+                                  <div key={item.id} className="p-3 bg-gray-50/80 rounded-lg border border-gray-100 text-xs space-y-1.5">
+                                    <div className="flex items-center justify-between">
+                                      <span className="font-bold text-gray-800">{item.labService?.name}</span>
+                                      <span className="font-bold text-blue-700">{Number(item.price || item.labService?.price || 0).toLocaleString('vi-VN')}đ</span>
+                                    </div>
+
+                                    {order.status === 'COMPLETED' ? (
+                                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-emerald-50/60 p-2.5 rounded-md border border-emerald-200 text-[11px]">
+                                        <div>
+                                          <span className="text-gray-500 block text-[10px]">Giá trị đo được:</span>
+                                          <span className="font-bold text-emerald-800 text-xs font-mono">{item.resultValue || '—'}</span>
+                                        </div>
+                                        <div>
+                                          <span className="text-gray-500 block text-[10px]">Khoảng tham chiếu:</span>
+                                          <span className="text-gray-600 font-medium">{item.normalRange || '—'}</span>
+                                        </div>
+                                        <div>
+                                          <span className="text-gray-500 block text-[10px]">Kết luận mô tả:</span>
+                                          <span className="text-gray-700 font-semibold">{item.resultText || 'Bình thường'}</span>
+                                        </div>
+                                        {item.resultNote && (
+                                          <div className="col-span-1 sm:col-span-3 text-[10px] text-gray-500 italic">
+                                            Ghi chú XN: {item.resultNote}
+                                          </div>
+                                        )}
+                                      </div>
+                                    ) : (
+                                      <p className="text-[11px] text-amber-700 italic">
+                                        {isAwaiting ? '⏳ Bệnh nhân đang đóng phí tại quầy tiếp tân...' :
+                                         isPendingLab ? '⏳ Đã chỉ định, đang chờ phòng xét nghiệm tiếp nhận mẫu...' :
+                                         '🔬 Phòng xét nghiệm đang thực hiện phân tích mẫu...'}
+                                      </p>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
 

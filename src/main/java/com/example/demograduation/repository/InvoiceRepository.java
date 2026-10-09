@@ -20,9 +20,10 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     List<Invoice> findByStatusOrderByCreatedAtAsc(InvoiceStatus status);
 
-    @Query("SELECT i FROM Invoice i " +
+    @Query("SELECT DISTINCT i FROM Invoice i " +
             "JOIN FETCH i.appointment a " +
             "JOIN FETCH a.patientProfile pp " +
+            "LEFT JOIN FETCH i.items item " +
             "WHERE i.status = :status " +
             "ORDER BY i.createdAt ASC")
     List<Invoice> findByStatusWithDetails(@Param("status") InvoiceStatus status);

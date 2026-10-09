@@ -59,7 +59,8 @@ public class SecurityConfig {
 
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/doctor/**").hasRole("DOCTOR")
-                        .requestMatchers("/api/v1/reception/**").hasRole("RECEPTIONIST")
+                        .requestMatchers("/api/v1/reception/**").hasAnyRole("RECEPTIONIST", "ADMIN")
+                        .requestMatchers("/api/v1/lab/**").hasAnyRole("LAB_TECHNICIAN", "ADMIN")
                         .requestMatchers("/api/v1/pharmacist/**").hasRole("PHARMACIST")
                         .requestMatchers("/api/v1/patient/**").hasRole("PATIENT")
 

@@ -76,7 +76,7 @@ public class PatientController {
         Long userId = getUserId(userDetails);
         Appointment appointment = bookingService.bookAppointment(userId, request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Đặt lịch thành công. Vui lòng thanh toán trong 10 phút", appointment));
+                .body(ApiResponse.success("Đặt lịch khám thành công! Mã QR xác nhận đã được gửi qua email. Thanh toán sẽ được thực hiện tại quầy sau khi khám xong.", appointment));
     }
 
     @GetMapping("/appointments")

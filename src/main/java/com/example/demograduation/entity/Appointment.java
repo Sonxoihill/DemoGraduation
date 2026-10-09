@@ -43,7 +43,7 @@ public class Appointment {
     @Enumerated(EnumType.STRING)
     @Column(length = 30, nullable = false)
     @Builder.Default
-    private AppointmentStatus status = AppointmentStatus.PENDING_PAYMENT;
+    private AppointmentStatus status = AppointmentStatus.CONFIRMED;
 
     @Column(name = "qr_code_url")
     private String qrCodeUrl;

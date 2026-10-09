@@ -14,21 +14,26 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
+/**
+ * Các API thanh toán hóa đơn (sau khi hoàn tất khám bệnh).
+ * Theo nghiệp vụ mới: đặt lịch KHÔNG yêu cầu thanh toán.
+ * Thanh toán xảy ra tại quầy thu ngân sau khi bệnh nhân đã khám xong và có hóa đơn tổng hợp.
+ */
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
 @Slf4j
-@Tag(name = "Payment", description = "Các API thanh toán VNPAY & Cổng thanh toán")
+@Tag(name = "Payment", description = "Thanh toán hóa đơn qua VNPAY sau khi hoàn tất khám bệnh")
 public class PaymentController {
 
     private final VNPayService vnPayService;
 
-    @Operation(summary = "Tạo liên kết thanh toán VNPAY cho lịch hẹn (Dành cho bệnh nhân)")
-    @PostMapping("/patient/payment/vnpay/create-url")
+    @Operation(summary = "Tạo link thanh toán VNPAY cho hóa đơn (thu ngân dùng)")
+    @PostMapping("/reception/payment/vnpay/create-url")
     public ResponseEntity<ApiResponse<VNPayPaymentResponse>> createVNPayUrl(
-            @RequestParam String appointmentCode,
+            @RequestParam Long invoiceId,
             HttpServletRequest request) {
-        VNPayPaymentResponse response = vnPayService.createPaymentUrl(appointmentCode, request);
+        VNPayPaymentResponse response = vnPayService.createPaymentUrl(invoiceId, request);
         return ResponseEntity.ok(ApiResponse.success("Tạo URL thanh toán VNPAY thành công", response));
     }
 
@@ -36,7 +41,7 @@ public class PaymentController {
     @GetMapping("/payment/vnpay-return")
     public ResponseEntity<ApiResponse<VNPayReturnResponse>> handleVNPayReturn(
             @RequestParam Map<String, String> queryParams) {
-        log.info("Nhận callback kết quả trả về từ VNPAY: {}", queryParams);
+        log.info("Nhận callback VNPAY: {}", queryParams);
         VNPayReturnResponse response = vnPayService.processPaymentReturn(queryParams);
         if (response.isSuccess()) {
             return ResponseEntity.ok(ApiResponse.success(response.getMessage(), response));

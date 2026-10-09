@@ -14,6 +14,7 @@ import PatientProfiles from './pages/patient/PatientProfiles';
 import ReceptionDashboard from './pages/reception/ReceptionDashboard';
 import DoctorDashboard from './pages/doctor/DoctorDashboard';
 import PharmacyDashboard from './pages/pharmacy/PharmacyDashboard';
+import LabDashboard from './pages/lab/LabDashboard';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import CorridorQueue from './pages/public/CorridorQueue';
 import PaymentReturn from './pages/patient/PaymentReturn';
@@ -54,6 +55,11 @@ function App() {
                     {/* Doctor Routes */}
                     <Route element={<ProtectedRoute allowedRoles={['ROLE_DOCTOR']} />}>
                       <Route path="/doctor" element={<DoctorDashboard />} />
+                    </Route>
+
+                    {/* Lab Technician Routes */}
+                    <Route element={<ProtectedRoute allowedRoles={['ROLE_LAB_TECHNICIAN', 'ROLE_ADMIN']} />}>
+                      <Route path="/lab" element={<LabDashboard />} />
                     </Route>
 
                     {/* Pharmacist Routes */}

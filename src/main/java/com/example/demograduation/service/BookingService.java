@@ -7,9 +7,11 @@ import java.util.List;
 
 public interface BookingService {
 
+    /**
+     * Đặt lịch khám. Xác nhận ngay (CONFIRMED), gửi QR qua email.
+     * Thanh toán xảy ra sau khi khám xong tại quầy thu ngân.
+     */
     Appointment bookAppointment(Long userId, BookingRequest request);
-
-    Appointment confirmPayment(String appointmentCode);
 
     void cancelAppointment(Long appointmentId, Long userId);
 

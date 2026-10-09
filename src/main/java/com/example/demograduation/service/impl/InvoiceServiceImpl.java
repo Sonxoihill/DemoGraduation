@@ -30,6 +30,7 @@ public class InvoiceServiceImpl implements InvoiceService {
     private final MedicalRecordRepository medicalRecordRepository;
     private final PrescriptionItemRepository prescriptionItemRepository;
     private final LabOrderRepository labOrderRepository;
+    private final org.springframework.messaging.simp.SimpMessagingTemplate messagingTemplate;
 
     @Override
     @Transactional
@@ -41,6 +42,13 @@ public class InvoiceServiceImpl implements InvoiceService {
 
         Appointment appointment = appointmentRepository.findById(appointmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lịch hẹn", "id", appointmentId));
+
+        // Chỉ tạo hóa đơn sau khi bác sĩ kết thúc ca khám
+        if (appointment.getStatus() != com.example.demograduation.enums.AppointmentStatus.COMPLETED) {
+            throw new BadRequestException(
+                "Chỉ có thể tạo hóa đơn khi ca khám đã hoàn tất (trạng thái hiện tại: " + appointment.getStatus() + ")"
+            );
+        }
 
         String invoiceCode = "INV-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
 
@@ -93,12 +101,16 @@ public class InvoiceServiceImpl implements InvoiceService {
             }
         });
 
-        // 3. Phí cận lâm sàng
+        // 3. Phí cận lâm sàng (thanh toán tập trung 1 lần ở cuối — không thu trước)
         List<LabOrder> labOrders = labOrderRepository
                 .findByAppointmentIdOrderByCreatedAtDesc(appointmentId);
         for (LabOrder lo : labOrders) {
-            if (lo.getStatus() == LabOrderStatus.COMPLETED || lo.getStatus() == LabOrderStatus.PAID
-                    || lo.getStatus() == LabOrderStatus.IN_PROGRESS) {
+            // Gom tất cả phí CLS vào hóa đơn tổng hợp, không phân biệt trạng thái
+            if (lo.getStatus() == LabOrderStatus.COMPLETED
+                    || lo.getStatus() == LabOrderStatus.PAID
+                    || lo.getStatus() == LabOrderStatus.IN_PROGRESS
+                    || lo.getStatus() == LabOrderStatus.PENDING_LAB
+                    || lo.getStatus() == LabOrderStatus.ORDERED) {
                 for (LabOrderItem item : lo.getItems()) {
                     InvoiceItem labItem = InvoiceItem.builder()
                             .invoice(invoice)
@@ -128,6 +140,13 @@ public class InvoiceServiceImpl implements InvoiceService {
                 invoiceCode, appointment.getPatientProfile().getFullName(),
                 items.size(), totalAmount);
 
+        try {
+            messagingTemplate.convertAndSend("/topic/invoices", "NEW_INVOICE");
+            messagingTemplate.convertAndSend("/topic/prescriptions", "NEW_PRESCRIPTION");
+        } catch (Exception e) {
+            log.warn("Không thể gửi thông báo WebSocket: {}", e.getMessage());
+        }
+
         return invoice;
     }
 
@@ -148,13 +167,39 @@ public class InvoiceServiceImpl implements InvoiceService {
         log.info("Đã thanh toán hóa đơn {}: {} VNĐ bằng {}",
                 invoice.getInvoiceCode(), invoice.getTotalAmount(), paymentMethod);
 
-        return invoiceRepository.save(invoice);
+        Invoice saved = invoiceRepository.save(invoice);
+
+        // Cập nhật các phiếu chỉ định CLS liên quan thành PAID
+        if (invoice.getAppointment() != null) {
+            List<LabOrder> labOrders = labOrderRepository
+                    .findByAppointmentIdOrderByCreatedAtDesc(invoice.getAppointment().getId());
+            for (LabOrder lo : labOrders) {
+                lo.setStatus(LabOrderStatus.PAID);
+                lo.setPaidAt(LocalDateTime.now());
+                labOrderRepository.save(lo);
+            }
+        }
+
+        try {
+            messagingTemplate.convertAndSend("/topic/invoices", "INVOICE_PAID");
+            messagingTemplate.convertAndSend("/topic/prescriptions", "PRESCRIPTION_PAID");
+        } catch (Exception e) {
+            log.warn("Không thể gửi thông báo WebSocket: {}", e.getMessage());
+        }
+
+        return saved;
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<Invoice> getPendingInvoices() {
         return invoiceRepository.findByStatusWithDetails(InvoiceStatus.PENDING);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Appointment> getUnbilledAppointments() {
+        return appointmentRepository.findUnbilledCompletedAppointments();
     }
 
     @Override

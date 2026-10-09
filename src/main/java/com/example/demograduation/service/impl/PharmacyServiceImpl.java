@@ -4,8 +4,10 @@ import com.example.demograduation.entity.MedicalRecord;
 import com.example.demograduation.entity.Medication;
 import com.example.demograduation.entity.PrescriptionItem;
 import com.example.demograduation.enums.AppointmentStatus;
+import com.example.demograduation.enums.InvoiceStatus;
 import com.example.demograduation.exception.BadRequestException;
 import com.example.demograduation.exception.ResourceNotFoundException;
+import com.example.demograduation.repository.InvoiceRepository;
 import com.example.demograduation.repository.MedicalRecordRepository;
 import com.example.demograduation.repository.MedicationRepository;
 import com.example.demograduation.repository.PrescriptionItemRepository;
@@ -26,12 +28,24 @@ public class PharmacyServiceImpl implements PharmacyService {
     private final MedicalRecordRepository medicalRecordRepository;
     private final PrescriptionItemRepository prescriptionItemRepository;
     private final MedicationRepository medicationRepository;
+    private final InvoiceRepository invoiceRepository;
     private final SimpMessagingTemplate messagingTemplate;
 
     @Override
     @Transactional(readOnly = true)
     public List<MedicalRecord> getPendingPrescriptions() {
-        return medicalRecordRepository.findPendingPrescriptions();
+        List<MedicalRecord> records = medicalRecordRepository.findPendingPrescriptions();
+        for (MedicalRecord record : records) {
+            List<PrescriptionItem> items = prescriptionItemRepository
+                    .findByMedicalRecordId(record.getId());
+            record.setPrescriptionItems(items);
+
+            if (record.getAppointment() != null) {
+                invoiceRepository.findByAppointmentId(record.getAppointment().getId())
+                        .ifPresent(record::setInvoice);
+            }
+        }
+        return records;
     }
 
     @Override
@@ -49,6 +63,18 @@ public class PharmacyServiceImpl implements PharmacyService {
         boolean allDispensed = items.stream().allMatch(PrescriptionItem::getDispensed);
         if (allDispensed) {
             throw new BadRequestException("Đơn thuốc này đã được phát hoàn tất");
+        }
+
+        // === Kiểm tra hóa đơn đã thanh toán trước khi phát thuốc ===
+        Long appointmentId = record.getAppointment().getId();
+        boolean invoicePaid = invoiceRepository.findByAppointmentId(appointmentId)
+                .map(inv -> inv.getStatus() == InvoiceStatus.PAID)
+                .orElse(false);
+
+        if (!invoicePaid) {
+            throw new BadRequestException(
+                "Bệnh nhân chưa thanh toán hóa đơn. Vui lòng thanh toán tại quầy thu ngân trước khi nhận thuốc."
+            );
         }
 
         for (PrescriptionItem item : items) {
@@ -92,6 +118,12 @@ public class PharmacyServiceImpl implements PharmacyService {
         log.info("Đã phát thuốc cho bệnh án ID: {}, Bệnh nhân: {}",
                 medicalRecordId,
                 record.getAppointment().getPatientProfile().getFullName());
+
+        try {
+            messagingTemplate.convertAndSend("/topic/prescriptions", "PRESCRIPTION_DISPENSED");
+        } catch (Exception e) {
+            log.warn("Không thể gửi thông báo WebSocket: {}", e.getMessage());
+        }
     }
 
     @Override

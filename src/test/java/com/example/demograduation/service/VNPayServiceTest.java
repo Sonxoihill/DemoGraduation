@@ -3,12 +3,10 @@ package com.example.demograduation.service;
 import com.example.demograduation.config.VNPayConfig;
 import com.example.demograduation.dto.response.VNPayPaymentResponse;
 import com.example.demograduation.dto.response.VNPayReturnResponse;
-import com.example.demograduation.entity.Appointment;
-import com.example.demograduation.entity.Doctor;
-import com.example.demograduation.entity.Slot;
-import com.example.demograduation.enums.AppointmentStatus;
+import com.example.demograduation.entity.Invoice;
+import com.example.demograduation.enums.InvoiceStatus;
 import com.example.demograduation.exception.BadRequestException;
-import com.example.demograduation.repository.AppointmentRepository;
+import com.example.demograduation.repository.InvoiceRepository;
 import com.example.demograduation.service.impl.VNPayServiceImpl;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +25,11 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+/**
+ * Test VNPayService theo nghiệp vụ mới:
+ * - VNPay thanh toán HÓA ĐƠN (Invoice) sau khi khám xong
+ * - Không còn thanh toán lịch hẹn tại thời điểm đặt
+ */
 @ExtendWith(MockitoExtension.class)
 class VNPayServiceTest {
 
@@ -34,10 +37,10 @@ class VNPayServiceTest {
     private VNPayConfig vnpayConfig;
 
     @Mock
-    private AppointmentRepository appointmentRepository;
+    private InvoiceRepository invoiceRepository;
 
     @Mock
-    private BookingService bookingService;
+    private InvoiceService invoiceService;
 
     @Mock
     private HttpServletRequest request;
@@ -45,55 +48,46 @@ class VNPayServiceTest {
     @InjectMocks
     private VNPayServiceImpl vnPayService;
 
-    private Appointment appointment;
+    private Invoice invoice;
     private final String secretKey = "TEST_SECRET_KEY";
 
     @BeforeEach
     void setUp() {
-        Doctor doctor = Doctor.builder()
+        invoice = Invoice.builder()
                 .id(1L)
-                .consultationFee(BigDecimal.valueOf(300000))
-                .build();
-
-        Slot slot = Slot.builder()
-                .id(1L)
-                .doctor(doctor)
-                .build();
-
-        appointment = Appointment.builder()
-                .id(100L)
-                .appointmentCode("VNPAY123")
-                .slot(slot)
-                .status(AppointmentStatus.PENDING_PAYMENT)
+                .invoiceCode("INV-VNPAY123")
+                .patientName("Nguyễn Văn A")
+                .totalAmount(BigDecimal.valueOf(450000)) // phí khám + thuốc
+                .status(InvoiceStatus.PENDING)
                 .build();
     }
 
     @Test
-    @DisplayName("Tạo URL thanh toán VNPAY thành công")
+    @DisplayName("Tạo URL thanh toán VNPAY cho hóa đơn thành công")
     void createPaymentUrl_Success() {
-        when(appointmentRepository.findByAppointmentCode("VNPAY123")).thenReturn(Optional.of(appointment));
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
         when(vnpayConfig.getTmnCode()).thenReturn("TEST_TMN");
         when(vnpayConfig.getHashSecret()).thenReturn(secretKey);
         when(vnpayConfig.getPayUrl()).thenReturn("https://sandbox.vnpayment.vn/paymentv2/vpcpay.html");
         when(vnpayConfig.getReturnUrl()).thenReturn("http://localhost:3000/payment-return");
 
-        VNPayPaymentResponse response = vnPayService.createPaymentUrl("VNPAY123", request);
+        VNPayPaymentResponse response = vnPayService.createPaymentUrl(1L, request);
 
         assertNotNull(response);
-        assertEquals("VNPAY123", response.getAppointmentCode());
+        assertEquals("INV-VNPAY123", response.getInvoiceCode());
         assertNotNull(response.getPaymentUrl());
-        assertTrue(response.getPaymentUrl().contains("vnp_Amount=30000000")); // 300,000 * 100
+        assertTrue(response.getPaymentUrl().contains("vnp_Amount=45000000")); // 450,000 * 100
         assertTrue(response.getPaymentUrl().contains("vnp_SecureHash="));
     }
 
     @Test
-    @DisplayName("Ném ngoại lệ khi tạo URL thanh toán cho lịch hẹn không ở trạng thái PENDING_PAYMENT")
-    void createPaymentUrl_NotPending_ThrowsException() {
-        appointment.setStatus(AppointmentStatus.CONFIRMED);
-        when(appointmentRepository.findByAppointmentCode("VNPAY123")).thenReturn(Optional.of(appointment));
+    @DisplayName("Ném ngoại lệ khi tạo URL thanh toán cho hóa đơn đã được thanh toán rồi")
+    void createPaymentUrl_AlreadyPaid_ThrowsException() {
+        invoice.setStatus(InvoiceStatus.PAID);
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
 
         assertThrows(BadRequestException.class, () -> {
-            vnPayService.createPaymentUrl("VNPAY123", request);
+            vnPayService.createPaymentUrl(1L, request);
         });
     }
 
@@ -101,12 +95,12 @@ class VNPayServiceTest {
     @DisplayName("Xử lý IPN phát hiện số tiền thanh toán không hợp lệ (Tampered Amount)")
     void processPaymentIpn_InvalidAmount_ReturnsRspCode04() {
         when(vnpayConfig.getHashSecret()).thenReturn(secretKey);
-        when(appointmentRepository.findByAppointmentCode("VNPAY123")).thenReturn(Optional.of(appointment));
+        when(invoiceRepository.findByInvoiceCode("INV-VNPAY123")).thenReturn(Optional.of(invoice));
 
         Map<String, String> fields = new HashMap<>();
         fields.put("vnp_ResponseCode", "00");
-        fields.put("vnp_TxnRef", "VNPAY123");
-        fields.put("vnp_Amount", "100000"); // 1,000 VND instead of 300,000 VND
+        fields.put("vnp_TxnRef", "INV-VNPAY123");
+        fields.put("vnp_Amount", "100000"); // 1,000 VND instead of 450,000 VND
 
         String sign = VNPayConfig.hashAllFields(fields, secretKey);
         fields.put("vnp_SecureHash", sign);
@@ -116,19 +110,19 @@ class VNPayServiceTest {
         assertNotNull(ipnResult);
         assertEquals("04", ipnResult.get("RspCode"));
         assertEquals("Invalid Amount", ipnResult.get("Message"));
-        verify(bookingService, never()).confirmPayment(anyString());
+        verify(invoiceService, never()).confirmPayment(anyLong(), anyString());
     }
 
     @Test
     @DisplayName("Xử lý IPN thành công với chữ ký và số tiền hợp lệ")
     void processPaymentIpn_Success_ReturnsRspCode00() {
         when(vnpayConfig.getHashSecret()).thenReturn(secretKey);
-        when(appointmentRepository.findByAppointmentCode("VNPAY123")).thenReturn(Optional.of(appointment));
+        when(invoiceRepository.findByInvoiceCode("INV-VNPAY123")).thenReturn(Optional.of(invoice));
 
         Map<String, String> fields = new HashMap<>();
         fields.put("vnp_ResponseCode", "00");
-        fields.put("vnp_TxnRef", "VNPAY123");
-        fields.put("vnp_Amount", "30000000"); // 300,000 * 100
+        fields.put("vnp_TxnRef", "INV-VNPAY123");
+        fields.put("vnp_Amount", "45000000"); // 450,000 * 100
 
         String sign = VNPayConfig.hashAllFields(fields, secretKey);
         fields.put("vnp_SecureHash", sign);
@@ -138,7 +132,7 @@ class VNPayServiceTest {
         assertNotNull(ipnResult);
         assertEquals("00", ipnResult.get("RspCode"));
         assertEquals("Confirm Success", ipnResult.get("Message"));
-        verify(bookingService, times(1)).confirmPayment("VNPAY123");
+        verify(invoiceService, times(1)).confirmPayment(1L, "VNPAY");
     }
 
     @Test
@@ -148,8 +142,8 @@ class VNPayServiceTest {
 
         Map<String, String> fields = new HashMap<>();
         fields.put("vnp_ResponseCode", "00");
-        fields.put("vnp_TxnRef", "VNPAY123");
-        fields.put("vnp_Amount", "30000000");
+        fields.put("vnp_TxnRef", "INV-VNPAY123");
+        fields.put("vnp_Amount", "45000000");
         fields.put("vnp_SecureHash", "WRONG_CHECKSUM");
 
         Map<String, String> ipnResult = vnPayService.processPaymentIpn(fields);
@@ -157,6 +151,6 @@ class VNPayServiceTest {
         assertNotNull(ipnResult);
         assertEquals("97", ipnResult.get("RspCode"));
         assertEquals("Invalid Checksum", ipnResult.get("Message"));
-        verify(bookingService, never()).confirmPayment(anyString());
+        verify(invoiceService, never()).confirmPayment(anyLong(), anyString());
     }
 }

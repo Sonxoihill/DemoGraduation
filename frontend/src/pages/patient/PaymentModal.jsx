@@ -25,7 +25,7 @@ const PaymentModal = ({ appointment, onSuccess, onClose }) => {
   const [vnpayLoading, setVnpayLoading] = useState(false);
   const [error, setError] = useState('');
   const [copiedField, setCopiedField] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('vnpay'); // 'vnpay' | 'vietqr'
+  const [paymentMethod, setPaymentMethod] = useState('vietqr'); // 'vietqr' | 'vnpay'
 
   // Payment config state
   const [paymentConfig, setPaymentConfig] = useState({
@@ -480,7 +480,7 @@ const PaymentModal = ({ appointment, onSuccess, onClose }) => {
           {/* Footer Security Notice */}
           <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400 text-center pt-1">
             <ShieldCheck className="w-4 h-4 text-teal-600" />
-            <span>Hệ thống tự động kích hoạt mã QR khám bệnh và gửi email xác nhận ngay sau khi thanh toán.</span>
+            <span>Hệ thống tự động cập nhật trạng thái thanh toán ngay sau khi hoàn tất giao dịch.</span>
           </div>
 
         </div>

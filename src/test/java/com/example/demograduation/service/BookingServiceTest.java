@@ -105,7 +105,7 @@ class BookingServiceTest {
         Appointment result = bookingService.bookAppointment(1L, request);
 
         assertNotNull(result);
-        assertEquals(AppointmentStatus.PENDING_PAYMENT, result.getStatus());
+        assertEquals(AppointmentStatus.CONFIRMED, result.getStatus()); // Không còn chờ thanh toán
         assertEquals(SlotStatus.RESERVED, slot.getStatus());
         assertEquals("Đau tức ngực", result.getSymptoms());
         assertNotNull(result.getAppointmentCode());

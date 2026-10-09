@@ -11,9 +11,10 @@ import {
   CheckCircle2,
   Stethoscope,
   PlusCircle,
-  ArrowRight
+  ArrowRight,
+  Mail,
+  QrCode
 } from 'lucide-react';
-import PaymentModal from './PaymentModal';
 
 const BookingWizard = ({ doctor, onClose }) => {
   const { user } = useAuth();
@@ -130,9 +131,109 @@ const BookingWizard = ({ doctor, onClose }) => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
-      <div className="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-100 overflow-hidden my-8 relative animate-in fade-in zoom-in duration-200">
+      {createdAppointment ? (
+        /* Booking Success Dialog - No VNPay popup */
+        <div className="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-100 overflow-hidden my-8 relative animate-in fade-in zoom-in duration-200">
+          <div className="bg-gradient-to-r from-teal-600 via-emerald-600 to-teal-700 p-6 text-white text-center relative">
+            <button
+              onClick={() => {
+                setCreatedAppointment(null);
+                onClose();
+              }}
+              className="absolute top-4 right-4 p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center text-white shadow-lg mb-3">
+              <CheckCircle2 className="w-10 h-10" />
+            </div>
+            <span className="text-[10px] font-extrabold uppercase tracking-widest px-3 py-1 rounded-full bg-white/20 border border-white/30 text-teal-100">
+              Đặt Lịch Khám Thành Công
+            </span>
+            <h3 className="text-xl font-black mt-2">Lịch Hẹn Đã Được Xác Nhận!</h3>
+            <p className="text-xs text-teal-100 mt-1">
+              Hệ thống đã lưu thông tin và gửi mã QR check-in qua email.
+            </p>
+          </div>
 
-        {/* Modal Header */}
+          <div className="p-6 space-y-4">
+            {/* Info Card */}
+            <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-2.5 text-xs">
+              <div className="flex justify-between items-center pb-2 border-b border-slate-200">
+                <span className="text-slate-500 font-medium">Mã lịch hẹn:</span>
+                <span className="font-mono font-black text-sm bg-teal-50 text-teal-800 px-2.5 py-0.5 rounded-lg border border-teal-200">
+                  {createdAppointment.appointmentCode}
+                </span>
+              </div>
+              <div className="flex justify-between items-center pb-2 border-b border-slate-200">
+                <span className="text-slate-500 font-medium">Bệnh nhân:</span>
+                <span className="font-bold text-slate-800">
+                  {createdAppointment.patientProfile?.fullName || profiles.find(p => p.id === selectedProfileId)?.fullName}
+                </span>
+              </div>
+              <div className="flex justify-between items-center pb-2 border-b border-slate-200">
+                <span className="text-slate-500 font-medium">Bác sĩ phụ trách:</span>
+                <span className="font-bold text-teal-700">
+                  {doctor.user?.fullName} ({doctor.department?.name})
+                </span>
+              </div>
+              <div className="flex justify-between items-center pb-2 border-b border-slate-200">
+                <span className="text-slate-500 font-medium">Thời gian khám:</span>
+                <span className="font-bold text-slate-800">
+                  {selectedSlot?.date} ({selectedSlot?.startTime?.substring(0, 5)} - {selectedSlot?.endTime?.substring(0, 5)})
+                </span>
+              </div>
+              <div className="flex justify-between items-center pt-0.5">
+                <span className="text-slate-500 font-medium">Phí khám dự kiến:</span>
+                <div className="text-right">
+                  <span className="font-black text-slate-800 text-sm">
+                    {Number(doctor.consultationFee).toLocaleString('vi-VN')} VNĐ
+                  </span>
+                  <span className="block text-[10px] text-amber-600 font-semibold">(Thanh toán tại quầy sau khi khám)</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Note Box */}
+            <div className="p-3.5 bg-emerald-50/80 border border-emerald-200 rounded-2xl flex items-start gap-3">
+              <Mail className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+              <div className="text-[11px] text-emerald-900 leading-relaxed">
+                <p className="font-bold">Mã QR Check-in đã được gửi tới email của bạn</p>
+                <p className="text-emerald-700 mt-0.5">
+                  Vui lòng xuất trình mã QR tại quầy tiếp đón khi tới bệnh viện. Viện phí sẽ được thanh toán tại quầy thu ngân sau khi bạn khám bệnh xong.
+                </p>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <button
+                onClick={() => {
+                  setCreatedAppointment(null);
+                  onClose();
+                  navigate('/patient/appointments');
+                }}
+                className="py-3 px-4 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-teal-600/20 flex items-center justify-center gap-1.5 transition"
+              >
+                <span>Xem Lịch Hẹn Của Tôi</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => {
+                  setCreatedAppointment(null);
+                  onClose();
+                }}
+                className="py-3 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition text-center"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-100 overflow-hidden my-8 relative animate-in fade-in zoom-in duration-200">
+
+          {/* Modal Header */}
         <div className="bg-gradient-to-r from-teal-700 to-emerald-600 p-6 text-white flex justify-between items-start">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-white font-bold text-xl backdrop-blur-sm">
@@ -202,10 +303,10 @@ const BookingWizard = ({ doctor, onClose }) => {
                         disabled={!isAvailable}
                         onClick={() => setSelectedSlot(s)}
                         className={`py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 border ${isSelected
-                            ? 'bg-teal-600 text-white border-teal-600 shadow-md'
-                            : isAvailable
-                              ? 'bg-slate-50 text-slate-700 border-slate-200 hover:border-teal-400 hover:bg-teal-50'
-                              : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed line-through'
+                          ? 'bg-teal-600 text-white border-teal-600 shadow-md'
+                          : isAvailable
+                            ? 'bg-slate-50 text-slate-700 border-slate-200 hover:border-teal-400 hover:bg-teal-50'
+                            : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed line-through'
                           }`}
                       >
                         <Clock className="w-3.5 h-3.5" />
@@ -302,8 +403,8 @@ const BookingWizard = ({ doctor, onClose }) => {
                       key={p.id}
                       onClick={() => setSelectedProfileId(p.id)}
                       className={`p-3 rounded-2xl border cursor-pointer transition flex items-center justify-between ${isSelected
-                          ? 'bg-teal-50 border-teal-600 text-teal-900 shadow-xs'
-                          : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                        ? 'bg-teal-50 border-teal-600 text-teal-900 shadow-xs'
+                        : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
                         }`}
                     >
                       <div>
@@ -349,28 +450,16 @@ const BookingWizard = ({ doctor, onClose }) => {
             disabled={submitting || !selectedSlot}
             className="px-6 py-2.5 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-teal-600/20 flex items-center gap-2 transition disabled:opacity-50"
           >
-            {submitting ? 'Đang giữ chỗ...' : (
+            {submitting ? 'Đang tạo lịch khám...' : (
               <>
-                <span>Xác nhận & Thanh toán</span>
-                <ArrowRight className="w-4 h-4" />
+                <span>Xác nhận đặt lịch</span>
+                <CheckCircle2 className="w-4 h-4" />
               </>
             )}
           </button>
         </div>
 
       </div>
-
-      {/* Simulated VNPay Payment Modal */}
-      {createdAppointment && (
-        <PaymentModal
-          appointment={createdAppointment}
-          onSuccess={() => {
-            setCreatedAppointment(null);
-            onClose();
-            navigate('/patient/appointments');
-          }}
-          onClose={() => setCreatedAppointment(null)}
-        />
       )}
     </div>
   );

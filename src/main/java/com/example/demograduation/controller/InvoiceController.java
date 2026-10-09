@@ -33,6 +33,14 @@ public class InvoiceController {
         return ResponseEntity.ok(ApiResponse.success("Hóa đơn chờ thanh toán", invoices));
     }
 
+    // ============== Thu ngân: Danh sách ca khám hoàn tất chờ tạo hóa đơn ==============
+
+    @GetMapping("/reception/invoices/unbilled-appointments")
+    public ResponseEntity<ApiResponse<List<com.example.demograduation.entity.Appointment>>> getUnbilledAppointments() {
+        List<com.example.demograduation.entity.Appointment> appointments = invoiceService.getUnbilledAppointments();
+        return ResponseEntity.ok(ApiResponse.success("Danh sách ca khám hoàn tất chờ tạo hóa đơn", appointments));
+    }
+
     // ============== Thu ngân: Xác nhận thanh toán ==============
 
     @PostMapping("/reception/invoices/{invoiceId}/pay")

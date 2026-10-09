@@ -29,13 +29,18 @@ public class DoctorServiceImpl implements DoctorService {
     private final Icd10DiseaseRepository icd10DiseaseRepository;
     private final MedicationRepository medicationRepository;
     private final PrescriptionItemRepository prescriptionItemRepository;
+    private final LabOrderRepository labOrderRepository;
+    private final InvoiceRepository invoiceRepository;
+    private final com.example.demograduation.service.InvoiceService invoiceService;
     private final SimpMessagingTemplate messagingTemplate;
 
     @Override
     @Transactional(readOnly = true)
     public List<Appointment> getQueue(Long doctorId) {
-        return appointmentRepository.findQueueByDoctorAndStatus(
-                doctorId, AppointmentStatus.CHECKED_IN, LocalDate.now()
+        return appointmentRepository.findQueueByDoctorAndStatuses(
+                doctorId,
+                List.of(AppointmentStatus.IN_PROGRESS, AppointmentStatus.CHECKED_IN),
+                LocalDate.now()
         );
     }
 
@@ -52,12 +57,15 @@ public class DoctorServiceImpl implements DoctorService {
             throw new BadRequestException("Bệnh nhân này không thuộc phòng khám của bạn");
         }
 
-        if (appointment.getStatus() != AppointmentStatus.CHECKED_IN) {
-            throw new BadRequestException("Bệnh nhân chưa check-in hoặc đã được khám");
+        if (appointment.getStatus() != AppointmentStatus.CHECKED_IN && appointment.getStatus() != AppointmentStatus.IN_PROGRESS) {
+            throw new BadRequestException("Bệnh nhân chưa check-in hoặc đã được hoàn tất ca khám");
         }
 
-        appointment.setStatus(AppointmentStatus.IN_PROGRESS);
-        return appointmentRepository.save(appointment);
+        if (appointment.getStatus() == AppointmentStatus.CHECKED_IN) {
+            appointment.setStatus(AppointmentStatus.IN_PROGRESS);
+            appointment = appointmentRepository.save(appointment);
+        }
+        return appointment;
     }
 
     @Override
@@ -68,6 +76,16 @@ public class DoctorServiceImpl implements DoctorService {
 
         if (appointment.getStatus() != AppointmentStatus.IN_PROGRESS) {
             throw new BadRequestException("Lịch hẹn chưa ở trạng thái đang khám");
+        }
+
+        // === Kiểm tra chỉ định cận lâm sàng chưa có kết quả ===
+        // Nếu bệnh nhân có phiếu CLS chưa hoàn thành, bác sĩ không được phép kết luận và kết thúc ca khám.
+        // Bệnh nhân phải đi làm xét nghiệm xong, có kết quả, rồi quay lại phòng khám.
+        if (labOrderRepository.existsIncompleteLabOrders(request.getAppointmentId())) {
+            throw new BadRequestException(
+                "Bệnh nhân còn phiếu chỉ định cận lâm sàng chưa có kết quả. " +
+                "Vui lòng chờ bệnh nhân hoàn thành xét nghiệm và quay lại phòng khám để tiếp tục kết luận."
+            );
         }
 
         Icd10Disease disease = icd10DiseaseRepository.findById(request.getIcd10Code())
@@ -108,11 +126,32 @@ public class DoctorServiceImpl implements DoctorService {
                 items.add(item);
             }
 
-            prescriptionItemRepository.saveAll(items);
+            prescriptionItemRepository.saveAllAndFlush(items);
         }
 
         appointment.setStatus(AppointmentStatus.COMPLETED);
-        appointmentRepository.save(appointment);
+        appointment = appointmentRepository.saveAndFlush(appointment);
+
+        // === Tự động tạo Hóa đơn tổng hợp viện phí gửi sang bên Lễ tân thu tiền ===
+        try {
+            if (invoiceRepository.findByAppointmentId(appointment.getId()).isEmpty()) {
+                Invoice newInvoice = invoiceService.generateInvoice(appointment.getId());
+                log.info("Đã tự động tạo hóa đơn {} cho ca khám vừa hoàn tất của BN {}: Tổng {} VNĐ",
+                        newInvoice.getInvoiceCode(),
+                        appointment.getPatientProfile().getFullName(),
+                        newInvoice.getTotalAmount());
+            }
+        } catch (Exception e) {
+            log.error("Không thể tự động tạo hóa đơn cho lịch hẹn {}: {}", appointment.getId(), e.getMessage(), e);
+        }
+
+        // Bắn WebSocket thông báo tức thì cho Lễ tân và Dược sĩ
+        try {
+            messagingTemplate.convertAndSend("/topic/invoices", "NEW_INVOICE");
+            messagingTemplate.convertAndSend("/topic/prescriptions", "NEW_PRESCRIPTION");
+        } catch (Exception e) {
+            log.warn("Không thể gửi thông báo WebSocket: {}", e.getMessage());
+        }
 
         log.info("Bác sĩ đã hoàn thành khám cho bệnh nhân: {}, chẩn đoán: {} - {}",
                 appointment.getPatientProfile().getFullName(),

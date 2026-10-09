@@ -46,7 +46,7 @@ public class LabController {
         Long userId = getUserId(userDetails);
         LabOrder labOrder = labOrderService.createLabOrder(request, userId);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Đã chỉ định cận lâm sàng thành công", labOrder));
+                .body(ApiResponse.success("Đã chỉ định CLS — phiếu được gửi thẳng sang Phòng Xét Nghiệm", labOrder));
     }
 
     @GetMapping("/doctor/lab-orders/appointment/{appointmentId}")
@@ -56,48 +56,55 @@ public class LabController {
         return ResponseEntity.ok(ApiResponse.success("Phiếu CLS của lịch hẹn", orders));
     }
 
-    // =================== RECEPTION: Thu phí CLS ===================
+    // =================== RECEPTION: Xem trạng thái phiếu CLS (chỉ đọc) ===================
 
     @GetMapping("/reception/lab-orders/pending-payment")
     public ResponseEntity<ApiResponse<List<LabOrder>>> getPendingPaymentLabOrders() {
+        // Legacy endpoint — trả về phiếu AWAITING_PAYMENT cũ (nếu có)
         List<LabOrder> orders = labOrderService.getPendingPayment();
-        return ResponseEntity.ok(ApiResponse.success("Phiếu CLS chờ thanh toán", orders));
+        return ResponseEntity.ok(ApiResponse.success("Phiếu CLS chờ xử lý (legacy)", orders));
     }
 
     @PostMapping("/reception/lab-orders/{labOrderId}/confirm-payment")
     public ResponseEntity<ApiResponse<LabOrder>> confirmLabPayment(
             @PathVariable Long labOrderId) {
+        // Legacy endpoint — hỗ trợ phiếu AWAITING_PAYMENT cũ
         LabOrder labOrder = labOrderService.confirmPayment(labOrderId);
-        return ResponseEntity.ok(ApiResponse.success("Xác nhận thanh toán phí CLS thành công", labOrder));
+        return ResponseEntity.ok(ApiResponse.success("Đã xử lý phiếu CLS", labOrder));
     }
 
-    // =================== LAB STAFF: Thực hiện & nhập kết quả ===================
-    // (Dùng chung ROLE_RECEPTIONIST hoặc ROLE_DOCTOR đều có thể nhập kết quả)
+    // =================== KỸ THUẬT VIÊN XÉT NGHIỆM (LAB_TECHNICIAN) ===================
 
-    @GetMapping("/reception/lab-orders/paid")
-    public ResponseEntity<ApiResponse<List<LabOrder>>> getPaidLabOrders() {
+    @GetMapping({"/lab/orders/pending", "/lab/orders/paid", "/reception/lab-orders/paid"})
+    public ResponseEntity<ApiResponse<List<LabOrder>>> getPendingLabOrders() {
         List<LabOrder> orders = labOrderService.getPaidOrders();
-        return ResponseEntity.ok(ApiResponse.success("Phiếu CLS đã thanh toán, chờ thực hiện", orders));
+        return ResponseEntity.ok(ApiResponse.success("Phiếu CLS chờ KTV tiếp nhận mẫu bệnh phẩm", orders));
     }
 
-    @GetMapping("/reception/lab-orders/in-progress")
+    @GetMapping({"/lab/orders/in-progress", "/reception/lab-orders/in-progress"})
     public ResponseEntity<ApiResponse<List<LabOrder>>> getInProgressLabOrders() {
         List<LabOrder> orders = labOrderService.getInProgressOrders();
-        return ResponseEntity.ok(ApiResponse.success("Phiếu CLS đang thực hiện", orders));
+        return ResponseEntity.ok(ApiResponse.success("Phiếu CLS đang thực hiện phân tích", orders));
     }
 
-    @PostMapping("/reception/lab-orders/{labOrderId}/start")
+    @GetMapping("/lab/orders/completed")
+    public ResponseEntity<ApiResponse<List<LabOrder>>> getCompletedLabOrders() {
+        List<LabOrder> orders = labOrderService.getCompletedOrders();
+        return ResponseEntity.ok(ApiResponse.success("Lịch sử phiếu CLS đã hoàn tất", orders));
+    }
+
+    @PostMapping({"/lab/orders/{labOrderId}/start", "/reception/lab-orders/{labOrderId}/start"})
     public ResponseEntity<ApiResponse<LabOrder>> startLabProcessing(
             @PathVariable Long labOrderId) {
         LabOrder labOrder = labOrderService.startProcessing(labOrderId);
-        return ResponseEntity.ok(ApiResponse.success("Bắt đầu thực hiện CLS", labOrder));
+        return ResponseEntity.ok(ApiResponse.success("Đã tiếp nhận mẫu và bắt đầu thực hiện CLS", labOrder));
     }
 
-    @PostMapping("/reception/lab-orders/submit-results")
+    @PostMapping({"/lab/orders/submit-results", "/reception/lab-orders/submit-results"})
     public ResponseEntity<ApiResponse<LabOrder>> submitLabResults(
             @Valid @RequestBody LabResultRequest request) {
         LabOrder labOrder = labOrderService.submitResults(request);
-        return ResponseEntity.ok(ApiResponse.success("Đã nhập kết quả CLS thành công", labOrder));
+        return ResponseEntity.ok(ApiResponse.success("Đã nhập kết quả CLS và gửi thông báo tới Bác sĩ", labOrder));
     }
 
     private Long getUserId(UserDetails userDetails) {
