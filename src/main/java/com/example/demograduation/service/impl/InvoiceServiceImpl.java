@@ -170,10 +170,17 @@ public class InvoiceServiceImpl implements InvoiceService {
         Invoice saved = invoiceRepository.save(invoice);
 
         // Cập nhật các phiếu chỉ định CLS liên quan thành PAID
+        // CHỈ cập nhật các phiếu chưa được xử lý (PENDING_LAB, ORDERED)
+        // KHÔNG ghi đè trạng thái COMPLETED hoặc IN_PROGRESS — đây là bug trước đó
+        // khiến kết quả CLS bị reset, bác sĩ không thể kết thúc ca khám.
         if (invoice.getAppointment() != null) {
             List<LabOrder> labOrders = labOrderRepository
                     .findByAppointmentIdOrderByCreatedAtDesc(invoice.getAppointment().getId());
             for (LabOrder lo : labOrders) {
+                if (lo.getStatus() == LabOrderStatus.COMPLETED
+                        || lo.getStatus() == LabOrderStatus.IN_PROGRESS) {
+                    continue; // Không ghi đè phiếu đã hoàn thành hoặc đang phân tích
+                }
                 lo.setStatus(LabOrderStatus.PAID);
                 lo.setPaidAt(LocalDateTime.now());
                 labOrderRepository.save(lo);

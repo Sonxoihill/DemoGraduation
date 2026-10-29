@@ -263,6 +263,14 @@ const HomePage = () => {
       setSelectedDept(deptId);
       fetchDoctors(deptId);
     }
+
+    // Đẩy thẳng xuống phần chọn bác sĩ
+    setTimeout(() => {
+      const docSection = document.getElementById('doctors-section');
+      if (docSection) {
+        docSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 100);
   };
 
   const filteredDoctors = doctors.filter((doc) =>
@@ -491,7 +499,7 @@ const HomePage = () => {
       {/* ════════════════════════════════════
           SECTION 5: ĐỘI NGŨ BÁC SĨ
          ════════════════════════════════════ */}
-      <section id="doctors-section" className="py-20 bg-slate-50">
+      <section id="doctors-section" className="py-20 bg-slate-50 scroll-mt-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 scroll-reveal">
             <div>
@@ -502,6 +510,22 @@ const HomePage = () => {
                 Đội Ngũ Bác Sĩ Uy Tín
               </h2>
               <p className="text-sm text-slate-500 mt-1">Lựa chọn bác sĩ phù hợp và đặt lịch khám ngay</p>
+              {selectedDept && (
+                <div className="flex items-center gap-2 mt-3">
+                  <span className="text-xs text-slate-500 font-medium">Đang lọc theo chuyên khoa:</span>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-teal-100 text-teal-800 text-xs font-bold rounded-full shadow-xs">
+                    {departments.find((d) => d.id === selectedDept)?.name || 'Chuyên khoa'}
+                    <button
+                      type="button"
+                      onClick={() => handleSelectDepartment(null)}
+                      className="hover:bg-teal-200 rounded-full w-4 h-4 flex items-center justify-center text-teal-800 font-black ml-0.5 transition"
+                      title="Bỏ lọc chuyên khoa"
+                    >
+                      ×
+                    </button>
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="relative max-w-sm w-full">

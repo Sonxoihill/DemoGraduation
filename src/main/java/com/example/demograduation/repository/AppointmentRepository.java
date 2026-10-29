@@ -70,6 +70,11 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     long countCheckedInTodayByDoctor(@Param("doctorId") Long doctorId,
                                      @Param("today") LocalDate today);
 
+    @Query("SELECT COALESCE(MAX(a.queueNumber), 0) FROM Appointment a " +
+            "WHERE a.slot.doctor.id = :doctorId AND a.slot.date = :today")
+    int findMaxQueueNumberTodayByDoctor(@Param("doctorId") Long doctorId,
+                                        @Param("today") LocalDate today);
+
     @Query("SELECT a FROM Appointment a WHERE a.patientProfile.phoneNumber = :phone " +
             "AND a.slot.date = :today AND a.status = 'CONFIRMED'")
     Optional<Appointment> findTodayConfirmedByPhone(@Param("phone") String phone,

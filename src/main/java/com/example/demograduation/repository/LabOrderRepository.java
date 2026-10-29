@@ -58,10 +58,13 @@ public interface LabOrderRepository extends JpaRepository<LabOrder, Long> {
     /**
      * Kiểm tra xem appointment có LabOrder nào chưa hoàn thành không.
      * Dùng để chặn bác sĩ kết thúc ca khám khi bệnh nhân vẫn đang chờ kết quả CLS.
-     * Các trạng thái chưa hoàn thành: AWAITING_PAYMENT, PAID, IN_PROGRESS
+     * Chỉ kiểm tra các trạng thái ĐANG HOẠT ĐỘNG: PENDING_LAB, IN_PROGRESS, PAID
+     * Bỏ qua trạng thái legacy ORDERED và AWAITING_PAYMENT (không còn được sử dụng).
      */
     @Query("SELECT COUNT(lo) > 0 FROM LabOrder lo " +
             "WHERE lo.appointment.id = :appointmentId " +
-            "AND lo.status <> com.example.demograduation.enums.LabOrderStatus.COMPLETED")
+            "AND lo.status IN (com.example.demograduation.enums.LabOrderStatus.PENDING_LAB, " +
+            "com.example.demograduation.enums.LabOrderStatus.IN_PROGRESS, " +
+            "com.example.demograduation.enums.LabOrderStatus.PAID)")
     boolean existsIncompleteLabOrders(@Param("appointmentId") Long appointmentId);
 }

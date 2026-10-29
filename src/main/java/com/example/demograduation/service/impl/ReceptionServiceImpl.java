@@ -42,15 +42,13 @@ public class ReceptionServiceImpl implements ReceptionService {
                     appointment.getSlot().getDate());
         }
 
-        appointment.setStatus(AppointmentStatus.CHECKED_IN);
-
         Long doctorId = appointment.getSlot().getDoctor().getId();
-        // Đếm tất cả BN đã check-in trong ngày (bao gồm CHECKED_IN, IN_PROGRESS, COMPLETED)
-        // để đảm bảo số thứ tự tăng dần liên tục, không bị trùng
-        long countCheckedIn = appointmentRepository.countCheckedInTodayByDoctor(
+        // Lấy số thứ tự lớn nhất đã cấp cho bác sĩ trong ngày để tăng dần liên tục (bắt đầu từ số 1)
+        int maxQueueNumber = appointmentRepository.findMaxQueueNumberTodayByDoctor(
                 doctorId, LocalDate.now());
-        int queueNumber = (int) countCheckedIn + 1;
+        int queueNumber = maxQueueNumber + 1;
         appointment.setQueueNumber(queueNumber);
+        appointment.setStatus(AppointmentStatus.CHECKED_IN);
 
         appointmentRepository.save(appointment);
 

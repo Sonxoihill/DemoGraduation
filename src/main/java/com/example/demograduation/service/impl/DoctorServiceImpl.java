@@ -82,9 +82,15 @@ public class DoctorServiceImpl implements DoctorService {
         // Nếu bệnh nhân có phiếu CLS chưa hoàn thành, bác sĩ không được phép kết luận và kết thúc ca khám.
         // Bệnh nhân phải đi làm xét nghiệm xong, có kết quả, rồi quay lại phòng khám.
         if (labOrderRepository.existsIncompleteLabOrders(request.getAppointmentId())) {
+            // Lấy danh sách phiếu chưa hoàn thành để hiển thị chi tiết cho bác sĩ
+            List<LabOrder> allOrders = labOrderRepository
+                    .findByAppointmentIdOrderByCreatedAtDesc(request.getAppointmentId());
+            long pendingCount = allOrders.stream()
+                    .filter(lo -> lo.getStatus() != com.example.demograduation.enums.LabOrderStatus.COMPLETED)
+                    .count();
             throw new BadRequestException(
-                "Bệnh nhân còn phiếu chỉ định cận lâm sàng chưa có kết quả. " +
-                "Vui lòng chờ bệnh nhân hoàn thành xét nghiệm và quay lại phòng khám để tiếp tục kết luận."
+                "Bệnh nhân còn " + pendingCount + " phiếu chỉ định cận lâm sàng chưa có kết quả. " +
+                "Vui lòng chờ phòng xét nghiệm hoàn thành và bấm \"Cập nhật kết quả\" ở mục CLS để kiểm tra."
             );
         }
 

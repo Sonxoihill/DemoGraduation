@@ -28,33 +28,8 @@ const Login = () => {
           navigate('/reception');
         } else if (roleNames.includes('ROLE_PHARMACIST')) {
           navigate('/pharmacy');
-        } else {
-          navigate('/');
-        }
-      }
-    } catch (err) {
-      setError(err.message || 'Đăng nhập không thành công, vui lòng kiểm tra lại');
-    }
-  };
-
-  const handleQuickLogin = async (usr, pwd) => {
-    setUsername(usr);
-    setPassword(pwd);
-    setError('');
-    try {
-      const res = await login(usr, pwd);
-      if (res && res.success && res.user) {
-        const roles = res.user.roles || [];
-        const roleNames = roles.map(r => typeof r === 'string' ? r : r.name);
-
-        if (roleNames.includes('ROLE_ADMIN')) {
-          navigate('/admin');
-        } else if (roleNames.includes('ROLE_DOCTOR')) {
-          navigate('/doctor');
-        } else if (roleNames.includes('ROLE_RECEPTIONIST')) {
-          navigate('/reception');
-        } else if (roleNames.includes('ROLE_PHARMACIST')) {
-          navigate('/pharmacy');
+        } else if (roleNames.includes('ROLE_LAB_TECHNICIAN')) {
+          navigate('/lab');
         } else {
           navigate('/');
         }
@@ -139,7 +114,7 @@ const Login = () => {
                     required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="Ví dụ: admin, reception01..."
+                    placeholder="Nhập tên đăng nhập hoặc số điện thoại"
                     className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:bg-white transition"
                   />
                 </div>
@@ -175,31 +150,6 @@ const Login = () => {
                 )}
               </button>
             </form>
-
-            {/* Quick Login */}
-            <div className="mt-8 pt-6 border-t border-slate-100">
-              <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />
-                Đăng nhập nhanh (Demo):
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                {[
-                  { label: '🔑 Admin', user: 'admin', pass: 'admin123', style: 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100' },
-                  { label: '📋 Tiếp tân', user: 'reception01', pass: '123456', style: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' },
-                  { label: '🩺 Bác sĩ', user: 'doctor01', pass: '123456', style: 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100' },
-                  { label: '💊 Dược sĩ', user: 'pharmacist01', pass: '123456', style: 'bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100' }
-                ].map((btn, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => handleQuickLogin(btn.user, btn.pass)}
-                    className={`px-3 py-2 border rounded-xl text-xs font-semibold transition text-left ${btn.style}`}
-                  >
-                    {btn.label}
-                  </button>
-                ))}
-              </div>
-            </div>
 
             <div className="mt-6 text-center text-sm text-slate-500">
               Chưa có tài khoản?{' '}
