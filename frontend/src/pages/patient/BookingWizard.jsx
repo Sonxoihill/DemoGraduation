@@ -211,11 +211,12 @@ const BookingWizard = ({ doctor, onClose }) => {
                 onClick={() => {
                   setCreatedAppointment(null);
                   onClose();
+                  window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
                   navigate('/patient/appointments');
                 }}
                 className="py-3 px-4 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-teal-600/20 flex items-center justify-center gap-1.5 transition"
               >
-                <span>Xem Lịch Hẹn Của Tôi</span>
+                <span>Xem Lịch Khám Của Tôi</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button

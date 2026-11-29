@@ -35,7 +35,18 @@ const AnalyticsTab = () => {
       const endDate = new Date().toISOString().split('T')[0];
 
       const revenueRes = await axiosClient.get(`/admin/analytics/revenue?startDate=${startDate}&endDate=${endDate}`);
-      if (revenueRes.success) setRevenueData(revenueRes.data?.dailyBreakdown || []);
+      if (revenueRes.success) {
+        const rawBreakdown = revenueRes.data?.dailyBreakdown || [];
+        setRevenueData(rawBreakdown.map((item) => {
+          const rev = Number(item.totalRevenue ?? item.revenue ?? 0);
+          return {
+            ...item,
+            totalRevenue: rev,
+            revenue: rev,
+            totalAppointments: Number(item.totalAppointments ?? 0),
+          };
+        }));
+      }
 
       const diseasesRes = await axiosClient.get(`/admin/analytics/top-icd10?startDate=${startDate}&endDate=${endDate}`);
       if (diseasesRes.success) {
@@ -88,7 +99,7 @@ const AnalyticsTab = () => {
         <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-gray-800 text-sm flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-blue-600" />
+              <TrendingUp className="w-4 h-4 text-teal-600" />
               Doanh Thu Khám Bệnh 30 Ngày Gần Nhất
             </h3>
             <span className="text-[11px] text-gray-400 font-bold">VNĐ</span>
@@ -101,15 +112,54 @@ const AnalyticsTab = () => {
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={revenueData} margin={{ top: 10, right: 10, left: 0, bottom: 20 }}>
+                <BarChart data={revenueData} margin={{ top: 10, right: 10, left: 10, bottom: 20 }}>
+                  <defs>
+                    <linearGradient id="revenueBarGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#0d9488" stopOpacity={1} />
+                      <stop offset="100%" stopColor="#14b8a6" stopOpacity={0.85} />
+                    </linearGradient>
+                  </defs>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                  <XAxis dataKey="date" tick={{ fontSize: 10 }} tickLine={false} />
-                  <YAxis tick={{ fontSize: 10 }} tickLine={false} tickFormatter={(v) => `${v / 1000}k`} />
-                  <Tooltip
-                    formatter={(value) => [`${Number(value).toLocaleString('vi-VN')} đ`, 'Doanh thu']}
-                    contentStyle={{ borderRadius: '1rem', border: '1px solid #e2e8f0', fontSize: '12px' }}
+                  <XAxis
+                    dataKey="date"
+                    tick={{ fontSize: 10, fill: '#64748b' }}
+                    tickLine={false}
+                    tickFormatter={(v) => {
+                      if (!v) return '';
+                      const parts = v.split('-');
+                      return parts.length === 3 ? `${parts[2]}/${parts[1]}` : v;
+                    }}
                   />
-                  <Bar dataKey="revenue" fill="#0d9488" radius={[6, 6, 0, 0]} />
+                  <YAxis
+                    tick={{ fontSize: 10, fill: '#64748b' }}
+                    tickLine={false}
+                    tickFormatter={(v) => `${(v / 1000).toLocaleString('vi-VN')}k`}
+                  />
+                  <Tooltip
+                    formatter={(value, name) => [
+                      `${Number(value).toLocaleString('vi-VN')} đ`,
+                      'Doanh thu'
+                    ]}
+                    labelFormatter={(label) => `Ngày: ${label}`}
+                    contentStyle={{
+                      borderRadius: '0.75rem',
+                      border: '1px solid #cbd5e1',
+                      fontSize: '12px',
+                      backgroundColor: '#ffffff',
+                      boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)'
+                    }}
+                  />
+                  <Bar
+                    dataKey="revenue"
+                    name="Doanh thu"
+                    fill="#0d9488"
+                    radius={[6, 6, 0, 0]}
+                    minPointSize={4}
+                  >
+                    {revenueData.map((entry, index) => (
+                      <Cell key={`bar-${index}`} fill="url(#revenueBarGradient)" />
+                    ))}
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             )}

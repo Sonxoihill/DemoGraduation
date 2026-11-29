@@ -31,6 +31,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
             item.put("date", row[0].toString());
             item.put("totalAppointments", row[1]);
             item.put("totalRevenue", row[2] != null ? row[2] : BigDecimal.ZERO);
+            item.put("revenue", row[2] != null ? row[2] : BigDecimal.ZERO);
             return item;
         }).collect(Collectors.toList());
 
@@ -62,6 +63,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
             item.put("department", row[1]);
             item.put("totalAppointments", row[2]);
             item.put("totalRevenue", row[3] != null ? row[3] : BigDecimal.ZERO);
+            item.put("revenue", row[3] != null ? row[3] : BigDecimal.ZERO);
             return item;
         }).collect(Collectors.toList());
 
